@@ -26,10 +26,10 @@ class WhitepaperFixtureTest {
     }
 
     static ToIntFunction<Metrics> metric(String name) {
-        return switch (name) {
-            case "cognitive" -> Metrics::cognitive;
-            default -> throw new IllegalArgumentException("unknown metric " + name);
-        };
+        var metric = java.util.Arrays.stream(backpressure.metrics.Metric.values())
+                .filter(m -> m.key.equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown metric " + name));
+        return ms -> ms.get(metric);
     }
 
     @ParameterizedTest

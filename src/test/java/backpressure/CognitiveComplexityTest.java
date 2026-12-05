@@ -11,7 +11,7 @@ class CognitiveComplexityTest {
     static int cognitive(String body) throws Exception {
         var src = "class T { void m(int a, int b) { " + body + " } }";
         var methods = JavaParser.parse("T.java", src).methods();
-        return MethodMetrics.compute(methods.get(0)).cognitive();
+        return MethodMetrics.compute(methods.get(0)).get(backpressure.metrics.Metric.COGNITIVE);
     }
 
     @Test void straightLineIsZero() throws Exception { assertEquals(0, cognitive("a++; b++;")); }

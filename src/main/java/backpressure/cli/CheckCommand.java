@@ -1,5 +1,6 @@
 package backpressure.cli;
 
+import backpressure.metrics.Metric;
 import backpressure.metrics.MethodMetrics;
 import backpressure.parse.JavaParser;
 import backpressure.parse.MethodUnit;
@@ -67,7 +68,7 @@ final class CheckCommand {
             try {
                 for (var m : JavaParser.parse(t.display(), source).methods()) {
                     if (!t.inScope().test(m)) continue;
-                    int cognitive = MethodMetrics.compute(m).cognitive();
+                    int cognitive = MethodMetrics.compute(m).get(Metric.COGNITIVE);
                     if (cognitive > COGNITIVE_THRESHOLD) {
                         findings.add(new Finding.Flag(t.display(), m.name(), m.line(), "cognitive", cognitive, COGNITIVE_THRESHOLD));
                     }
