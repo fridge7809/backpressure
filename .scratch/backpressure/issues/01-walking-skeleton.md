@@ -11,4 +11,4 @@
 - [x] With no JDK 21+ found, the launcher prints one line naming the required version and exits 2
 - [x] The launcher works no matter which directory it is invoked from
 - [ ] The plugin installs locally in Claude Code, and an agent runs `check` through the stub skill with no manual steps (needs human: install the plugin in Claude Code and run `check` through the skill)
-- [ ] The jar uses only `java.base` and `jdk.compiler` (needs human: confirm with `jdeps` on the built jar; no automated check)
+- [x] The jar uses only `java.base` and `jdk.compiler` (jdeps check in test/launcher-test.sh)

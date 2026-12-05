@@ -52,4 +52,9 @@ check "appcds: one archive in the cache dir" 0 "1" 0 "$n"
 out=$(cd / && HOME=/nonexistent XDG_CACHE_HOME= JAVA_HOME=$real_java "$launcher" check "$fixtures/Simple.java" 2>&1)
 check "appcds: unusable cache dir still runs" 0 "ok" $? "$out"
 
+# NFR-4: the jar depends only on java.base and jdk.compiler.
+deps=$("$real_java/bin/jdeps" --print-module-deps "$(dirname "$launcher")/backpressure.jar" 2>&1)
+[ "$deps" = "java.base,jdk.compiler" ]
+check "jar module deps are java.base and jdk.compiler only" 0 "java.base,jdk.compiler" $? "$deps"
+
 [ "$fails" -eq 0 ] && echo "all launcher tests passed" || { echo "$fails failed"; exit 1; }
