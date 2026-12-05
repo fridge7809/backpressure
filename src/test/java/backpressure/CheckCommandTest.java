@@ -45,6 +45,33 @@ class CheckCommandTest {
     }
 
     @Test
+    void methodOverSeveralRulesGetsOneRowPerMetric() throws Exception {
+        // Issue 05: nesting 4 (>3) and 8 parameters (>7); cognitive 1+2+3+4 = 10 and cyclomatic 5 stay under.
+        var file = outside.resolve("Many.java");
+        java.nio.file.Files.writeString(file, """
+                class Many {
+                    int many(int a, int b, int c, int d, int e, int f, int g, int h) {
+                        if (a > 0) {
+                            if (b > 0) {
+                                if (c > 0) {
+                                    if (d > 0) return 1;
+                                }
+                            }
+                        }
+                        return 0;
+                    }
+                }
+                """);
+        var out = new ByteArrayOutputStream();
+        int exit = Main.run(new String[] {"check", "Many.java"}, outside, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        assertEquals("file\tmethod\tline\tmetric\tchange\trule\n"
+                + "Many.java\tmany\t2\tnesting\t4\t>3\n"
+                + "Many.java\tmany\t2\tparams\t8\t>7\n", out.toString(StandardCharsets.UTF_8));
+        assertEquals(1, exit);
+    }
+
+    @Test
     void unparseableFileIsSkippedAndExitsOne() {
         var r = run("check", DIR + "Broken.java", DIR + "Simple.java");
         assertEquals(1, r.exit());

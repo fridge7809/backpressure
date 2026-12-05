@@ -31,34 +31,43 @@ class GitScopeTest {
         return new Run(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }
 
-    /** A method with cognitive complexity 17 (over the threshold of 15), 21 lines long. */
+    /**
+     * A method with cognitive complexity 17 (over the threshold of 15), 21 lines long. Every other metric stays under
+     * its default rule: cyclomatic 10, nesting 3, one exit, 11 statements, 2 parameters.
+     */
     static String tangled(String name) {
         return "    int " + name + "(int[] xs, boolean f) {\n"
                 + "        int n = 0;\n"
                 + "        for (int x : xs) {\n"
-                + "            if (x > 0) {\n"
-                + "                if (f && x > 10) {\n"
-                + "                    while (n < x) {\n"
-                + "                        n++;\n"
-                + "                    }\n"
-                + "                } else if (x == 5) {\n"
-                + "                    n--;\n"
-                + "                } else {\n"
-                + "                    try {\n"
-                + "                        n /= x;\n"
-                + "                    } catch (Exception e) {\n"
-                + "                        n = 0;\n"
-                + "                    }\n"
+                + "            if (x <= 0) continue;\n"
+                + "            if (f && x > 10 || x == 7) {\n"
+                + "                while (n < x) {\n"
+                + "                    n++;\n"
+                + "                }\n"
+                + "            } else if (x == 5) {\n"
+                + "                n--;\n"
+                + "            } else {\n"
+                + "                try {\n"
+                + "                    n /= x;\n"
+                + "                } catch (Exception e) {\n"
+                + "                    n = 0;\n"
                 + "                }\n"
                 + "            }\n"
                 + "        }\n"
-                + "        return n;\n"
+                + "        int m = n;\n"
+                + "        return f ? " + name + "(xs, false) : m;\n"
                 + "    }\n";
     }
 
-    /** Same lines, cognitive complexity 17 -> 22: an if at nesting 4 around the innermost statement. */
+    /**
+     * Same lines, cognitive complexity 17 -> 22: five direct recursive calls in the innermost statement. No other
+     * metric changes.
+     */
     static String harder(String tangled) {
-        return tangled.replace("                        n++;\n", "                        if (n > 9) n++;\n");
+        var name = tangled.substring(tangled.indexOf("int ") + 4, tangled.indexOf('('));
+        var call = name + "(xs, false)";
+        return tangled.replace("                    n++;\n",
+                "                    n += " + String.join(" + ", java.util.Collections.nCopies(5, call)) + ";\n");
     }
 
     static String cls(String name, String... methods) {
@@ -123,7 +132,7 @@ class GitScopeTest {
     @Test
     void deletingLinesInsideAMethodCountsAsModified() throws Exception {
         init();
-        write("A.java", cls("A", tangled("a").replace("        return n;\n", "        n++;\n        return n;\n"), tangled("b")));
+        write("A.java", cls("A", tangled("a").replace("        int m = n;\n", "        n++;\n        int m = n;\n"), tangled("b")));
         commit("base");
         write("A.java", cls("A", tangled("a"), tangled("b")));
         var a = backpressure.scope.DiffScope.resolve(repo, java.util.Optional.empty()).files().get(0);
