@@ -119,3 +119,16 @@ parameters, as javac declares them. Lambda parameters do not count.
 
 All six metrics take two walks of the unit body: one for cognitive complexity, one for the other
 structural metrics. Parameter count reads the declaration.
+
+## Default rules
+
+Hard-coded in `backpressure.rules.Rules.DEFAULT_TABLE` until config layering (ticket 06). Thresholds follow the matching Sonar rules. The floor is half the threshold, rounded up.
+
+| Metric | Threshold (new: flag when above) | Dead band (modified: minimum rise) | Floor (modified: minimum new value) | Source |
+|---|---|---|---|---|
+| cognitive | 15 | 5 | 8 | Sonar S3776 |
+| cyclomatic | 10 | 3 | 5 | Sonar S1541 |
+| nesting | 3 | 1 | 2 | Sonar S134 |
+| exits | 3 | 2 | 2 | Sonar S1142 |
+| length | 30 statements | 5 | 15 | Sonar S138 counts 75 lines; statements are denser |
+| params | 7 | 2 | 4 | Sonar S107. A band of 2 keeps one added parameter on a modified method quiet (AC-5) |

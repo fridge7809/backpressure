@@ -23,7 +23,9 @@ plugin/skills/backpressure/scripts/backpressure check path/to/A.java  # every me
 
 Without paths, only `.java` files are considered, and methods count when a diff hunk touches their lines. Paths under `generated/`, `build/`, or `target/` and files with a `@Generated` annotation are skipped. Outside a git repo, give explicit paths.
 
-Output is `ok` (exit 0), or a TSV with header `file method line metric after threshold` (exit 1). Unparseable files appear as `skipped` rows (exit 1). Exit 2 means a tool error, including "no JDK 21+ found".
+Each method is compared with its own version at the base revision (`HEAD`, or the merge base with `--base`), matched by class path and name, and among overloads by the closest parameter types. A method with no match, including a renamed one, is new. A new method flags when a metric is above its threshold. A modified method flags when the metric rose by at least the dead band and is at least the floor. Decreases never flag. Explicit paths are also compared with the base when they are in a git repo; outside one, every method is new. Default rules are in [docs/metrics.md](docs/metrics.md#default-rules).
+
+Output is `ok` (exit 0), or a TSV with header `file method line metric change rule` (exit 1). `change` is `before→after` for a modified method (`10→25`) and the bare value for a new one. `rule` is `>15` (new: above threshold 15) or `+5,>=8` (modified: rose by at least 5 and is at least 8). Unparseable files appear as `skipped` rows (exit 1). When a file's base version can't be parsed, a `note` row says so and its methods are treated as new; a note alone does not change the exit code. Skipped and note rows leave `method`, `line`, and `rule` empty and put their text in `change`. Exit 2 means a tool error, including "no JDK 21+ found".
 
 The launcher looks at `$JAVA_HOME`, then `java` on `PATH`. It accepts a JDK whose feature version is 21+ and that has the `jdk.compiler` module, read from the JDK's `release` file (or `java --list-modules` when there is none).
 

@@ -56,6 +56,11 @@ class GitScopeTest {
                 + "    }\n";
     }
 
+    /** Same lines, cognitive complexity 17 -> 22: an if at nesting 4 around the innermost statement. */
+    static String harder(String tangled) {
+        return tangled.replace("                        n++;\n", "                        if (n > 9) n++;\n");
+    }
+
     static String cls(String name, String... methods) {
         return "class " + name + " {\n" + String.join("\n", methods) + "}\n";
     }
@@ -84,7 +89,7 @@ class GitScopeTest {
     }
 
     static String rows(String... rows) {
-        return "file\tmethod\tline\tmetric\tafter\tthreshold\n" + String.join("", rows);
+        return "file\tmethod\tline\tmetric\tchange\trule\n" + String.join("", rows);
     }
 
     @Test
@@ -94,14 +99,14 @@ class GitScopeTest {
         write("src/B.java", cls("B", tangled("b1"), tangled("b2")));
         commit("base");
         // a1: unstaged edit; b2: staged edit; C.java untracked. a2, a3, b1 untouched.
-        write("src/A.java", cls("A", tangled("a1").replace("int n = 0;", "int n = 1;"), tangled("a2"), tangled("a3")));
-        write("src/B.java", cls("B", tangled("b1"), tangled("b2").replace("n--;", "n -= 2;")));
+        write("src/A.java", cls("A", harder(tangled("a1")), tangled("a2"), tangled("a3")));
+        write("src/B.java", cls("B", tangled("b1"), harder(tangled("b2"))));
         git("add", "src/B.java");
         write("src/C.java", cls("C", tangled("c1")));
         var r = check();
-        assertEquals(rows("src/A.java\ta1\t2\tcognitive\t17\t15\n",
-                "src/B.java\tb2\t24\tcognitive\t17\t15\n",
-                "src/C.java\tc1\t2\tcognitive\t17\t15\n"), r.out(), r.err());
+        assertEquals(rows("src/A.java\ta1\t2\tcognitive\t17→22\t+5,>=8\n",
+                "src/B.java\tb2\t24\tcognitive\t17→22\t+5,>=8\n",
+                "src/C.java\tc1\t2\tcognitive\t17\t>15\n"), r.out(), r.err());
         assertEquals(1, r.exit());
     }
 
@@ -121,7 +126,9 @@ class GitScopeTest {
         write("A.java", cls("A", tangled("a").replace("        return n;\n", "        n++;\n        return n;\n"), tangled("b")));
         commit("base");
         write("A.java", cls("A", tangled("a"), tangled("b")));
-        assertEquals(rows("A.java\ta\t2\tcognitive\t17\t15\n"), check().out());
+        var a = backpressure.scope.DiffScope.resolve(repo, java.util.Optional.empty()).files().get(0);
+        assertTrue(a.touches(2, 22), "a lost a line");
+        assertTrue(!a.touches(24, 44), "b untouched");
     }
 
     @Test
@@ -131,14 +138,14 @@ class GitScopeTest {
         write("B.java", cls("B", tangled("b")));
         commit("base");
         git("checkout", "-q", "-b", "feature");
-        write("B.java", cls("B", tangled("b").replace("n--;", "n -= 3;")));
+        write("B.java", cls("B", harder(tangled("b"))));
         commit("feature edit");
         git("checkout", "-q", "main");
-        write("A.java", cls("A", tangled("a").replace("n--;", "n -= 2;")));
+        write("A.java", cls("A", harder(tangled("a"))));
         commit("main moved on");
         git("checkout", "-q", "feature");
         var r = check("--base", "main");
-        assertEquals(rows("B.java\tb\t2\tcognitive\t17\t15\n"), r.out(), r.err());
+        assertEquals(rows("B.java\tb\t2\tcognitive\t17→22\t+5,>=8\n"), r.out(), r.err());
         assertEquals("ok\n", check().out(), "default scope sees nothing: the feature edit is committed");
     }
 
@@ -186,7 +193,7 @@ class GitScopeTest {
         var r = check();
         assertEquals(1, r.exit());
         assertTrue(r.out().startsWith(rows("Bad.java\t\t\tskipped\t")), r.out());
-        assertTrue(r.out().endsWith("Good.java\tg\t2\tcognitive\t17\t15\n"), r.out());
+        assertTrue(r.out().endsWith("Good.java\tg\t2\tcognitive\t17\t>15\n"), r.out());
     }
 
     @Test
@@ -206,14 +213,14 @@ class GitScopeTest {
         write("sub/A.java", cls("A", tangled("a")));
         write("other/O.java", cls("O", tangled("o")));
         repo = repo.resolve("sub");
-        assertEquals(rows("../other/O.java\to\t2\tcognitive\t17\t15\n", "A.java\ta\t2\tcognitive\t17\t15\n"), check().out());
+        assertEquals(rows("../other/O.java\to\t2\tcognitive\t17\t>15\n", "A.java\ta\t2\tcognitive\t17\t>15\n"), check().out());
     }
 
     @Test
     void repoWithoutCommitsTreatsEverythingAsNew() throws Exception {
         init();
         write("A.java", cls("A", tangled("a")));
-        assertEquals(rows("A.java\ta\t2\tcognitive\t17\t15\n"), check().out());
+        assertEquals(rows("A.java\ta\t2\tcognitive\t17\t>15\n"), check().out());
     }
 
     @Test
@@ -234,10 +241,13 @@ class GitScopeTest {
     }
 
     @Test
-    void explicitPathsStillAnalyzeWholeFile() throws Exception {
+    void explicitPathsAnalyzeWholeFileAgainstBase() throws Exception {
         init();
         write("A.java", cls("A", tangled("a")));
         commit("base");
-        assertEquals(rows("A.java\ta\t2\tcognitive\t17\t15\n"), check("A.java").out());
+        assertEquals("ok\n", check("A.java").out(), "unchanged against the base");
+        write("A.java", cls("A", harder(tangled("a")), tangled("b")));
+        assertEquals(rows("A.java\ta\t2\tcognitive\t17→22\t+5,>=8\n", "A.java\tb\t24\tcognitive\t17\t>15\n"),
+                check("A.java").out(), "whole file: b is new, a is compared with its base");
     }
 }
