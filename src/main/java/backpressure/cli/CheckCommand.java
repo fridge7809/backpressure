@@ -1,6 +1,7 @@
 package backpressure.cli;
 
 import backpressure.baseline.Baseline;
+import backpressure.baseline.Fragmentation;
 import backpressure.parse.JavaParser;
 import backpressure.parse.MethodUnit;
 import backpressure.parse.UnparseableException;
@@ -96,9 +97,11 @@ final class CheckCommand {
                 throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
             }
             if (options.paths().isEmpty() && GENERATED.matcher(source).find()) continue;
+            List<MethodUnit> current;
             List<MethodUnit> inScope;
             try {
-                inScope = JavaParser.parse(t.display(), source).methods().stream().filter(t.inScope()).toList();
+                current = JavaParser.parse(t.display(), source).methods();
+                inScope = current.stream().filter(t.inScope()).toList();
             } catch (UnparseableException e) {
                 findings.add(new Finding.Skipped(t.display(), e.getMessage()));
                 continue;
@@ -114,13 +117,17 @@ final class CheckCommand {
             }
             findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(Config.NO_REPO_PATH), m),
                     options.all()));
+            if (!inScope.isEmpty()) { // a file with no changed method has no new helpers
+                findings.addAll(Fragmentation.flags(t.display(), current, base, rules.fragmentationHelpers(),
+                        rules.fragmentationMaxCognitive()));
+            }
         }
         findings.sort(Finding.ORDER);
         switch (options.format()) {
             case TSV -> TsvReport.write(findings, out);
             case JSON -> JsonReport.write(findings, out);
         }
-        return findings.stream().anyMatch(f -> f instanceof Finding.Skipped || f instanceof Finding.Flag x && x.fired()) ? 1 : 0;
+        return findings.stream().anyMatch(f -> f instanceof Finding.Skipped || f instanceof Finding.Fragmentation || f instanceof Finding.Flag x && x.fired()) ? 1 : 0;
     }
 
     private static Plan plan(Options options, Path cwd) throws UsageException {

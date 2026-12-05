@@ -132,3 +132,44 @@ These are the shipped config defaults (`backpressure/config/defaults.properties`
 | exits | 3 | 2 | 2 | Sonar S1142 |
 | length | 30 statements | 5 | 15 | Sonar S138 counts 75 lines; statements are denser |
 | params | 7 | 2 | 4 | Sonar S107. A band of 2 keeps one added parameter on a modified method quiet (AC-5) |
+
+## Fragmentation
+
+A counter-signal to the metrics above (FR-5, D-3). Splitting a complex method into many tiny
+single-use helpers lowers every per-method metric without making the code easier to read. The
+fragmentation flag makes that visible. It is not a per-method metric, so it is not in the
+`Metric` enum, has no threshold, dead band, or floor, and `calibrate` does not see it.
+
+A **fragment** is a method that is all of the following:
+
+- declared `private`,
+- new: it has no base version (same pairing as for deltas, so a renamed method is new),
+- called exactly once in the file, from a method other than itself,
+- of cognitive complexity at most k (`fragmentation.maxCognitive`, default 3).
+
+Calls are matched by simple name and argument count across the whole file (private methods are
+only callable within their top-level class, so no type attribution is needed). Only unqualified
+calls and `this.` calls count. A call inside a lambda, anonymous class, or local class belongs to
+the enclosing method (the unit rule). A method reference (`this::h`) to a name disqualifies every
+method of that name, since its call count is unknown. Two private methods with the same name and
+argument count are ambiguous and never fragments. Reflection is ignored. Calls from field
+initializers are not seen.
+
+**Chains go to the top caller.** If `run` calls fragment `a` and `a` calls fragment `b`, both
+count for `run`. The root is the first method up the chain that is not itself a fragment.
+Attributing each fragment to its direct caller would let a split hide behind nesting (`run → a →
+b → c` would never reach N at any one level), which is the failure mode this flag exists for.
+A cycle of fragments has no root and is not counted.
+
+A root with at least N fragments (`fragmentation.helpers`, default 5) is flagged, whether the
+change is a refactor or brand-new code. The root itself need not be new or changed. The file is
+only examined when at least one of its methods is in scope.
+
+Output, one row per root, sorted after that method's metric rows:
+
+```
+A.java	run	2	fragmentation	6 helpers	>=5 helpers,cc<=3
+```
+
+In JSON: `"metric":"fragmentation","before":null,"after":6,"rule":">=5 helpers,cc<=3","flagged":true`.
+A fragmentation flag always fires, so it sets exit code 1 and `--all` adds nothing.

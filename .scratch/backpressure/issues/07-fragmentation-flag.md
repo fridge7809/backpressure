@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] Splitting a method with cognitive complexity 20 into 6 private helpers, each called once with complexity ≤ 3, produces a fragmentation flag naming the original method and "6 helpers" (AC-6)
-- [ ] The same shape in brand-new code is also flagged
-- [ ] Helpers called twice, or with complexity > k, don't count toward N
-- [ ] An overload with a different argument count isn't counted as a caller of the helper
-- [ ] Changing N or k in config changes when the flag fires
+- [x] Splitting a method with cognitive complexity 20 into 6 private helpers, each called once with complexity ≤ 3, produces a fragmentation flag naming the original method and "6 helpers" (AC-6)
+- [x] The same shape in brand-new code is also flagged
+- [x] Helpers called twice, or with complexity > k, don't count toward N
+- [x] An overload with a different argument count isn't counted as a caller of the helper
+- [x] Changing N or k in config changes when the flag fires

@@ -8,7 +8,8 @@ import java.util.List;
  * report.
  * <ul>
  *   <li>{@code {"kind":"flag","file","method","line","metric","before","after","rule","flagged"}}: {@code before} is
- *       null for a new method; {@code flagged} is false only for {@code --all} rows whose rule did not fire.
+ *       null for a new method and
+ *       for fragmentation, where {@code after} is the helper count; {@code flagged} is false only for {@code --all} rows whose rule did not fire.
  *   <li>{@code {"kind":"skipped","file","reason"}}
  *   <li>{@code {"kind":"note","file","text"}}
  * </ul>
@@ -32,6 +33,14 @@ public final class JsonReport {
                             .append(x.before().isPresent() ? Integer.toString(x.before().getAsInt()) : "null")
                             .append(",\"after\":").append(x.after()).append(",\"rule\":");
                     str(sb, x.rule()).append(",\"flagged\":").append(x.fired()).append('}');
+                }
+                case Finding.Fragmentation x -> {
+                    sb.append("{\"kind\":\"flag\",\"file\":");
+                    str(sb, x.file()).append(",\"method\":");
+                    str(sb, x.method()).append(",\"line\":").append(x.line()).append(",\"metric\":");
+                    str(sb, Finding.Fragmentation.METRIC).append(",\"before\":null,\"after\":").append(x.helpers())
+                            .append(",\"rule\":");
+                    str(sb, x.rule()).append(",\"flagged\":true}");
                 }
                 case Finding.Skipped s -> {
                     sb.append("{\"kind\":\"skipped\",\"file\":");
