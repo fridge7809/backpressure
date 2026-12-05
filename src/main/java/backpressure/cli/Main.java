@@ -7,7 +7,8 @@ import java.util.Optional;
 
 /** Entry point and subcommand dispatch. Exit codes: 0 ok, 1 findings, 2 tool error. */
 public final class Main {
-    static final String USAGE = "usage: backpressure check [--base <ref>] [--config <file>] [--format tsv|json] [--all] [<file.java>...]";
+    static final String USAGE = "usage: backpressure check [--base <ref>] [--config <file>] [--format tsv|json] [--all] [<file.java>...]\n"
+            + "       backpressure calibrate [--config <file>] <file.java|dir>...";
 
     private Main() {}
 
@@ -33,6 +34,7 @@ public final class Main {
             var rest = Arrays.copyOfRange(args, 1, args.length);
             return switch (args[0]) {
                 case "check" -> CheckCommand.run(CheckCommand.Options.parse(rest), cwd, home, out);
+                case "calibrate" -> CalibrateCommand.run(rest, cwd, home, out, err);
                 default -> throw new UsageException("unknown command: " + args[0] + "\n" + USAGE);
             };
         } catch (UsageException e) {

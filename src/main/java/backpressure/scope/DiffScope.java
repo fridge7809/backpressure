@@ -25,6 +25,11 @@ public record DiffScope(Path root, Path gitDir, Optional<String> baseRevision, L
     private static final Pattern EXCLUDED = Pattern.compile("(^|/)(generated|build|target)/");
     private static final Pattern HUNK = Pattern.compile("^@@ -\\S+ \\+(\\d+)(?:,(\\d+))? @@");
 
+    /** Default excludes: any {@code generated/}, {@code build/} or {@code target/} directory in the path. */
+    public static boolean defaultExcluded(String path) {
+        return EXCLUDED.matcher(path).find();
+    }
+
     /**
      * Resolves the scope for the repo containing {@code cwd}. With {@code baseRef} the base is
      * {@code git merge-base <baseRef> HEAD}, otherwise HEAD.
