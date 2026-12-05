@@ -19,10 +19,17 @@ import org.junit.jupiter.params.provider.MethodSource;
  * inner-class code never shows up on its own), and the same values.
  */
 class WhitepaperFixtureTest {
-    static final Path DIR = Path.of("src/test/resources/fixtures/whitepaper");
+    static final List<Path> DIRS = List.of(
+            Path.of("src/test/resources/fixtures/whitepaper"), Path.of("src/test/resources/fixtures/metrics"));
 
     static Stream<Path> fixtures() throws Exception {
-        return Files.list(DIR).filter(p -> p.toString().endsWith(".java")).sorted();
+        var all = new java.util.ArrayList<Path>();
+        for (var dir : DIRS) {
+            try (var files = Files.list(dir)) {
+                files.filter(p -> p.toString().endsWith(".java")).sorted().forEach(all::add);
+            }
+        }
+        return all.stream();
     }
 
     static ToIntFunction<Metrics> metric(String name) {

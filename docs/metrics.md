@@ -1,7 +1,7 @@
 # Metric definitions
 
 backpressure measures each unit (defined below) with the metrics in this document. Fixture tests in
-`src/test/resources/fixtures/whitepaper/` encode these rules: each fixture lists its units in source
+`src/test/resources/fixtures/whitepaper/` (cognitive) and `src/test/resources/fixtures/metrics/` (the other five) encode these rules: each fixture lists its units in source
 order with the expected values (`// expect <metric> <unit> <value>`).
 
 ## Units of measurement
@@ -66,21 +66,56 @@ The whitepaper wins.
 
 ## Cyclomatic complexity
 
-Added by issue 05.
+McCabe: 1 plus one for each decision point in the unit.
+
+- `if` and `else if` (a plain `else` adds nothing)
+- `for`, enhanced `for`, `while`, `do while`
+- `catch`
+- the ternary operator `?:`
+- each `&&` and each `||` operator
+- each `case` of a `switch` statement or expression that has code: an arrow (`->`) case, or a colon
+  case with at least one statement. `case 3, 4:` counts once. An empty colon case that falls
+  through adds nothing. `default` adds nothing, because it is the path that remains.
+
+Lambdas and anonymous or local classes fold in under the unit rule: their decision points count
+toward the enclosing unit, and the lambda or class itself adds nothing. (sonar-java counts each
+lambda body separately; see D-11.)
 
 ## Max nesting depth
 
-Added by issue 05.
+The deepest nesting level reached in the unit. The method body is depth 0. Each `if`, ternary,
+`switch` (statement or expression), loop, and `catch` sits one level deeper than its context, and so
+does each lambda, anonymous class, and local class. `else if` and `else` stay at the level of their
+`if`. `try`, `finally`, and plain blocks add nothing. A unit without these constructs has depth 0;
+a unit with one `if` has depth 1.
+
+These are the same levels that drive the cognitive complexity nesting increment.
 
 ## Exit count
 
-Added by issue 05. A `return` inside a lambda or inner class does not count toward the enclosing
-unit.
+The number of `return` and `throw` statements in the unit itself. A `return` or `throw` inside a
+lambda, anonymous class, or local class does not count: it leaves that code, not the unit, and it
+may run later or never. `yield`, `break`, and `continue` are not exits.
 
 ## Length in statements
 
-Added by issue 05.
+The number of statement nodes in the unit, counting nested statements, with these exceptions:
+blocks `{ }`, empty statements `;`, labels (`label:` itself; the labeled statement counts), and
+local class declarations do not count.
+
+- Local variable declarations count, including those in a `for` initializer; each `for` update
+  expression counts as one expression statement.
+- Statements inside lambdas and anonymous or local classes count toward the unit, including field
+  declarations in those classes. An expression lambda body (`x -> x + 1`) is not a statement.
+- `switch` case labels are not statements; the statements under them count.
 
 ## Parameter count
 
-Added by issue 05.
+The number of declared parameters. A varargs parameter counts as one. Initializers (`<clinit>`,
+`<init>`) have 0. A record compact constructor has the record components as its (implicit)
+parameters, as javac declares them. Lambda parameters do not count.
+
+## Cost
+
+All six metrics take two walks of the unit body: one for cognitive complexity, one for the other
+structural metrics. Parameter count reads the declaration.
