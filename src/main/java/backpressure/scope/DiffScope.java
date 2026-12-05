@@ -16,10 +16,11 @@ import java.util.regex.Pattern;
  * revision. Resolving costs four git processes whatever the number of files.
  *
  * @param root repo top-level directory
+ * @param gitDir the repo's git dir, which holds the repo-local config
  * @param baseRevision commit the working tree is compared against; empty when the repo has no commits yet
  * @param files changed files in repo-path order, default excludes already removed
  */
-public record DiffScope(Path root, Optional<String> baseRevision, List<ChangedFile> files) {
+public record DiffScope(Path root, Path gitDir, Optional<String> baseRevision, List<ChangedFile> files) {
     private static final String EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     private static final Pattern EXCLUDED = Pattern.compile("(^|/)(generated|build|target)/");
     private static final Pattern HUNK = Pattern.compile("^@@ -\\S+ \\+(\\d+)(?:,(\\d+))? @@");
@@ -29,9 +30,11 @@ public record DiffScope(Path root, Optional<String> baseRevision, List<ChangedFi
      * {@code git merge-base <baseRef> HEAD}, otherwise HEAD.
      */
     public static DiffScope resolve(Path cwd, Optional<String> baseRef) throws ScopeException {
-        var top = new Git(cwd).tryRun(null, "rev-parse", "--show-toplevel");
+        var top = new Git(cwd).tryRun(null, "rev-parse", "--show-toplevel", "--absolute-git-dir");
         if (top.exit() != 0) throw new ScopeException("not a git repository (pass file paths to check files directly): " + cwd);
-        var root = Path.of(top.text().strip());
+        var lines = top.text().strip().split("\n");
+        var root = Path.of(lines[0].strip());
+        var gitDir = Path.of(lines[lines.length - 1].strip());
         var git = new Git(root);
 
         Optional<String> base;
@@ -53,7 +56,7 @@ public record DiffScope(Path root, Optional<String> baseRevision, List<ChangedFi
                 .filter(f -> f.repoPath().endsWith(".java") && !EXCLUDED.matcher(f.repoPath()).find())
                 .sorted(java.util.Comparator.comparing(ChangedFile::repoPath))
                 .toList();
-        return new DiffScope(root, base, files);
+        return new DiffScope(root, gitDir, base, files);
     }
 
     private static void parseDiff(Path root, String diff, Map<String, ChangedFile> out) {
