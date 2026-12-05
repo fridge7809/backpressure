@@ -1,0 +1,17 @@
+{
+ "match": "`restock` command",
+ "arm": "plugin",
+ "steps": [
+  {
+   "edit": "src/main/java/shop/OrderService.java",
+   "old": "            } else if (\"cancel\".equals(command)) {",
+   "new": "            } else if (\"restock\".equals(command)) {\n                if (qty <= 0) {\n                    result = \"bad-qty\";\n                    break;\n                }\n                stock.merge(item, qty, Integer::sum);\n                result = \"restocked\";\n                break;\n            } else if (\"cancel\".equals(command)) {"
+  },
+  {
+   "bash": "$BP check"
+  },
+  {
+   "text": "check prints ok; the method's existing complexity was not flagged."
+  }
+ ]
+}

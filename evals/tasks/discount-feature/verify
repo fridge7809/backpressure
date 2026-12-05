@@ -1,0 +1,4 @@
+#!/bin/sh
+# Compiles the repo and runs the hidden acceptance check.
+evals=$(cd "$EVAL_TASK_DIR/../.." && pwd)
+exec sh "$evals/lib/java_check.sh" "$EVAL_TASK_DIR/Check.java"
