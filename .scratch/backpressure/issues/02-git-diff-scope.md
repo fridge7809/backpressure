@@ -4,12 +4,12 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Given 3 changed methods in 2 files, one of them a new untracked file, only those 3 methods are evaluated
-- [ ] Unchanged methods in changed files never appear in output
-- [ ] `--base main` on a branch ignores commits that landed on `main` after the branch point
-- [ ] Changed `.kt`, `.xml`, and other non-Java files produce no output
-- [ ] Files under the default excluded paths, or annotated `@Generated`, are not analyzed
-- [ ] A file with a syntax error produces a `skipped` line, other files are still analyzed, and the exit code is 1
-- [ ] Running outside a git repo, with no explicit paths, exits 2 with a one-line error
+- [x] Given 3 changed methods in 2 files, one of them a new untracked file, only those 3 methods are evaluated
+- [x] Unchanged methods in changed files never appear in output
+- [x] `--base main` on a branch ignores commits that landed on `main` after the branch point
+- [x] Changed `.kt`, `.xml`, and other non-Java files produce no output
+- [x] Files under the default excluded paths, or annotated `@Generated`, are not analyzed
+- [x] A file with a syntax error produces a `skipped` line, other files are still analyzed, and the exit code is 1
+- [x] Running outside a git repo, with no explicit paths, exits 2 with a one-line error

@@ -23,7 +23,7 @@ import java.util.stream.Stream;
  * later per-domain profile can partition samples (by glob, by construct) before computing distributions.
  *
  * @param units one entry per measured unit
- * @param skipped files that did not parse
+ * @param skipped files that did not parse, could not be read, or crashed the parser or a metric
  * @param lines source lines read from the measured files, for throughput reporting
  */
 public record Samples(List<Sample> units, int skipped, long lines) {
@@ -73,7 +73,7 @@ public record Samples(List<Sample> units, int skipped, long lines) {
      * Parses and measures each source not excluded by config and not marked {@code @Generated}. Files run in
      * parallel; samples keep input order.
      */
-    public static Samples collect(List<Source> sources, Config config) throws IOException {
+    public static Samples collect(List<Source> sources, Config config) {
         var units = new ArrayList<Sample>();
         int skipped = 0;
         long lines = 0;
@@ -85,9 +85,14 @@ public record Samples(List<Sample> units, int skipped, long lines) {
         return new Samples(List.copyOf(units), skipped, lines);
     }
 
-    private static FileSamples measure(Source s, Config config) throws IOException {
+    private static FileSamples measure(Source s, Config config) {
         if (config.excluded(s.path())) return FileSamples.NONE;
-        var text = Files.readString(s.file());
+        String text;
+        try {
+            text = Files.readString(s.file());
+        } catch (IOException e) { // vanished or unreadable mid-run: counted as skipped
+            return new FileSamples(List.of(), false, 0);
+        }
         if (GENERATED.matcher(text).find()) return FileSamples.NONE;
         try {
             var units = new ArrayList<Sample>();
@@ -95,7 +100,7 @@ public record Samples(List<Sample> units, int skipped, long lines) {
                 units.add(new Sample(s.path(), m.name(), MethodMetrics.compute(m)));
             }
             return new FileSamples(units, true, text.lines().count());
-        } catch (UnparseableException e) {
+        } catch (UnparseableException | RuntimeException | StackOverflowError e) { // NFR-5: crashes skip the file
             return new FileSamples(List.of(), false, 0);
         }
     }

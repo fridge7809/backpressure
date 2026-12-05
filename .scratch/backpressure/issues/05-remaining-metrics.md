@@ -4,9 +4,9 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Each metric has fixture tests that match its written definition
-- [ ] A `return` inside a lambda does not raise the enclosing method's exit count
-- [ ] A method can carry flags from several metrics, each on its own row
-- [ ] The definitions document covers all six metrics
+- [x] Each metric has fixture tests that match its written definition
+- [x] A `return` inside a lambda does not raise the enclosing method's exit count
+- [x] A method can carry flags from several metrics, each on its own row
+- [x] The definitions document covers all six metrics

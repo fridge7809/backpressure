@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done-pending-human
 
-- [ ] `check` on a file with no method above the threshold prints the single line `ok` and exits 0
-- [ ] `check` on a file with a method above the threshold prints a TSV header plus one row (file, method, line, metric, after, threshold) and exits 1
-- [ ] With no JDK 21+ found, the launcher prints one line naming the required version and exits 2
-- [ ] The launcher works no matter which directory it is invoked from
-- [ ] The plugin installs locally in Claude Code, and an agent runs `check` through the stub skill with no manual steps
-- [ ] The jar uses only `java.base` and `jdk.compiler`
+- [x] `check` on a file with no method above the threshold prints the single line `ok` and exits 0
+- [x] `check` on a file with a method above the threshold prints a TSV header plus one row (file, method, line, metric, after, threshold) and exits 1
+- [x] With no JDK 21+ found, the launcher prints one line naming the required version and exits 2
+- [x] The launcher works no matter which directory it is invoked from
+- [ ] The plugin installs locally in Claude Code, and an agent runs `check` through the stub skill with no manual steps (needs human: install the plugin in Claude Code and run `check` through the skill)
+- [ ] The jar uses only `java.base` and `jdk.compiler` (needs human: confirm with `jdeps` on the built jar; no automated check)

@@ -4,13 +4,13 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Cognitive complexity 10→25 is flagged and shows `10→25`
-- [ ] 40→41 under the default dead band produces no output
-- [ ] A god-object method that gains a parameter and goes 80→81 produces no flag (AC-5, tool side)
-- [ ] A tiny method going 2→8 stays quiet because of the floor
-- [ ] A method whose complexity decreases never appears
-- [ ] Changing one of two overloads is paired with the right base overload
-- [ ] A renamed method is evaluated as new
-- [ ] An unparseable base version leads to "treat as new" plus one note
+- [x] Cognitive complexity 10→25 is flagged and shows `10→25`
+- [x] 40→41 under the default dead band produces no output
+- [x] A god-object method that gains a parameter and goes 80→81 produces no flag (AC-5, tool side)
+- [x] A tiny method going 2→8 stays quiet because of the floor
+- [x] A method whose complexity decreases never appears
+- [x] Changing one of two overloads is paired with the right base overload
+- [x] A renamed method is evaluated as new
+- [x] An unparseable base version leads to "treat as new" plus one note

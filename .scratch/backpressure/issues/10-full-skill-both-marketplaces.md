@@ -15,10 +15,10 @@ The skill contains no threshold numbers. It calls the launcher by a path relativ
 
 **Blocked by:** 03, 07
 
-**Status:** ready-for-agent
+**Status:** done-pending-human
 
-- [ ] The skill text contains no numeric thresholds
-- [ ] Installed from the Claude Code marketplace, an agent runs `check` with no manual steps
-- [ ] Installed from the Codex marketplace, an agent runs `check` with no manual steps (smoke test for UJ-1)
-- [ ] Works on Temurin JDK 21 and at least one other distribution
-- [ ] The plugin has no hooks and no `bin/` directory
+- [x] The skill text contains no numeric thresholds
+- [ ] Installed from the Claude Code marketplace, an agent runs `check` with no manual steps (needs human: install from the Claude Code marketplace and run `check`)
+- [ ] Installed from the Codex marketplace, an agent runs `check` with no manual steps (smoke test for UJ-1) (needs human: install from the Codex marketplace and run `check`)
+- [ ] Works on Temurin JDK 21 and at least one other distribution (needs human: Zulu 21 recorded in docs/install.md; Temurin 21 untested)
+- [x] The plugin has no hooks and no `bin/` directory

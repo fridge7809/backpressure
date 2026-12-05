@@ -41,7 +41,7 @@ Output is `ok` (exit 0), or a TSV with header `file method line metric change ru
 
 Rows are sorted by file, line, method, metric (in the order above: cognitive, cyclomatic, nesting, exits, length, params), then kind, so the same commit, config, and arguments give byte-identical output.
 
-Exit 2 means a tool error, including "no JDK 21+ found".
+Exit 2 means a tool error, including "no JDK 21+ found". A file the parser or a metric crashes on, or a changed file that vanishes or becomes unreadable mid-run, is a `skipped` row (exit 1), never exit 2. An explicit path that does not exist or cannot be read is a usage error (exit 2): it is your input, not the repo's.
 
 The launcher looks at `$JAVA_HOME`, then `java` on `PATH`. It accepts a JDK whose feature version is 21+ and that has the `jdk.compiler` module, read from the JDK's `release` file (or `java --list-modules` when there is none).
 

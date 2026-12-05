@@ -8,10 +8,10 @@ It produces anonymized with/without diff pairs for blinded human review (AC-1). 
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] One command runs the task set in both arms and writes results
-- [ ] SM-4 and CM-3 are reported per run
-- [ ] Diff pairs are exported without labels saying which arm produced them
-- [ ] The god-object task checks that the agent did not restructure code outside the task
-- [ ] Runs use the pinned config, not the machine's local config
+- [x] One command runs the task set in both arms and writes results
+- [x] SM-4 and CM-3 are reported per run
+- [x] Diff pairs are exported without labels saying which arm produced them
+- [x] The god-object task checks that the agent did not restructure code outside the task
+- [x] Runs use the pinned config, not the machine's local config

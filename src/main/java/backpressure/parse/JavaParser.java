@@ -43,7 +43,7 @@ public final class JavaParser {
                 return source;
             }
         };
-        var task = (JavacTask) COMPILER.get().getTask(null, null, diagnostics, List.of("-proc:none"), null, List.of(file));
+        var task = (JavacTask) COMPILER.get().getTask(java.io.Writer.nullWriter(), null, diagnostics, List.of("-proc:none"), null, List.of(file));
         Iterable<? extends CompilationUnitTree> units;
         try {
             units = task.parse();
@@ -64,6 +64,13 @@ public final class JavaParser {
             }
         }
         return new ParsedFile(path, List.copyOf(methods));
+    }
+
+    /** A short skip reason for a parser or metric crash (NFR-5), e.g. javac overflowing its stack on deep nesting. */
+    public static String crashReason(Throwable e) {
+        var root = e;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        return "internal error while measuring: " + root.getClass().getSimpleName();
     }
 
     private static void collect(ClassTree c, String prefix, LineMap lines, CompilationUnitTree unit, JavacTask task, List<MethodUnit> out) {

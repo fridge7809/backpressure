@@ -4,9 +4,9 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Running `check` twice on the same commit, config, and arguments gives byte-identical output, in both formats
-- [ ] The JSON and TSV outputs contain the same flags
-- [ ] `--all` shows the values of unflagged methods, and the default output never does
-- [ ] A fixture test asserts that each TSV flag line is ≤ 40 tokens
+- [x] Running `check` twice on the same commit, config, and arguments gives byte-identical output, in both formats
+- [x] The JSON and TSV outputs contain the same flags
+- [x] `--all` shows the values of unflagged methods, and the default output never does
+- [x] A fixture test asserts that each TSV flag line is ≤ 40 tokens

@@ -4,10 +4,10 @@
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `calibrate` prints a distribution table covering all six metrics
-- [ ] It writes a valid properties file to the repo-local config location
-- [ ] A later `check` picks up the calibrated thresholds
-- [ ] Default excludes and path overrides are respected during the scan
-- [ ] It finishes in ≤ 60 s on a ~1M LOC repo, or the measured time is recorded
+- [x] `calibrate` prints a distribution table covering all six metrics
+- [x] It writes a valid properties file to the repo-local config location
+- [x] A later `check` picks up the calibrated thresholds
+- [x] Default excludes and path overrides are respected during the scan
+- [x] It finishes in ≤ 60 s on a ~1M LOC repo, or the measured time is recorded

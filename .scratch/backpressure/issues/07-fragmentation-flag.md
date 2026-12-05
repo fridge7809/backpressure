@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] Splitting a method with cognitive complexity 20 into 6 private helpers, each called once with complexity ≤ 3, produces a fragmentation flag naming the original method and "6 helpers" (AC-6)
 - [x] The same shape in brand-new code is also flagged

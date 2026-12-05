@@ -132,10 +132,12 @@ There is a second failure mode. One-sided requests ("make it faster", "make it b
 
 - FR-7. A developer can run `backpressure calibrate [paths]` to scan the codebase, print per-metric distributions (p50, p75, p90, p95, max), and write suggested thresholds (p90 of the repo) to the repo-local config file. It suggests thresholds only. Dead bands stay at the shipped values unless edited by hand. This command is not on the agent's hot path.
   - Acceptance: Given the internal repo, when `calibrate` runs, then it writes a valid properties file, and a following `check` uses it.
+  - Accepted deviation: `calibrate` requires explicit file or module paths and refuses a whole-repo scan (exit 2 with a usage hint). Per-domain calibration profiles are planned; see [docs/config.md](docs/config.md#extending-to-per-domain-profiles).
 
 - FR-8. Output is compact and machine-parseable. The default is TSV with a header row. `--format json` is also available. Each flag carries: file, method, line, metric, before, after, threshold or rule. Output is sorted for determinism.
   - Exit codes: 0 = no flags and no skipped files, 1 = flags or skipped files, 2 = tool or configuration error.
   - Acceptance: Given the same commit, config, and arguments, when `check` runs twice, then the output is byte-identical.
+  - Accepted deviation: TSV renders before and after as one `change` column (`10→25` for a modified method, the bare value for a new one) plus a `rule` column. JSON keeps separate `before`, `after`, and `rule` fields.
 
 - FR-9. One skill covers the tool and the tradeoffs instruction. It is loaded by its description alone, which triggers on writing or modifying Java code. The skill tells implementer agents:
   - **When to run:** after each coherent unit (commit-sized), and always before declaring a task done. Never after every edit.
@@ -166,7 +168,8 @@ An internal runner in `evals/`, not shipped in the plugin. It drives Claude Code
 
 ## Nonfunctional requirements
 
-- NFR-1. Latency: `check` finishes in p95 ≤ 1.5 s wall clock, JVM startup included, for changes of ≤ 20 files on a standard developer laptop. `calibrate` finishes in ≤ 60 s on 1M LOC. The `check` target is confirmed by OQ-2 (docs/latency.md); the `calibrate` target is still provisional.
+- NFR-1. Latency: `check` finishes in p95 ≤ 1.5 s wall clock, JVM startup included, for changes of ≤ 20 files on a standard developer laptop. The `check` target is confirmed by OQ-2 (docs/latency.md).
+  - Accepted deviation: the provisional 1M-LOC `calibrate` target is replaced by measured throughput. `calibrate` is meant for a module, not a whole repo. It measures about 80,000 lines per second single-threaded (JDK `java.util`, 238k lines in about 3 s; [docs/config.md](docs/config.md#calibrate)) and 107k lines in 0.7 s with parallel parsing (commons-lang; [docs/latency.md](docs/latency.md)).
 - NFR-2. Token cost: ≤ 40 tokens per flag line, checked in a fixture test. Zero flags produce one line.
 - NFR-3. Determinism: identical input, config, and arguments produce byte-identical output. Evals depend on this.
 - NFR-4. Dependencies: JDK modules only (`java.base`, `jdk.compiler`). No third-party libraries. No network access.

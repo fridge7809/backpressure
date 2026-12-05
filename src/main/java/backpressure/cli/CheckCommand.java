@@ -9,7 +9,6 @@ import backpressure.parse.UnparseableException;
 import backpressure.report.Finding;
 import backpressure.report.TsvReport;
 import backpressure.config.Config;
-import backpressure.config.ConfigException;
 import backpressure.rules.Rules;
 import backpressure.scope.DiffScope;
 import backpressure.scope.ScopeException;
@@ -50,9 +49,8 @@ final class CheckCommand {
                 if (a.equals("--base")) {
                     if (i + 1 == args.length) throw new UsageException("--base needs a ref\n" + Main.USAGE);
                     base = Optional.of(args[++i]);
-                } else if (a.equals("--config")) {
-                    if (i + 1 == args.length) throw new UsageException("--config needs a file\n" + Main.USAGE);
-                    config = Optional.of(args[++i]);
+                } else if (a.equals(ConfigOption.FLAG)) {
+                    config = Optional.of(ConfigOption.value(args, i++));
                 } else if (a.equals("--format")) {
                     var f = i + 1 == args.length ? "" : args[++i];
                     if (!f.equals("tsv") && !f.equals("json")) throw new UsageException("--format needs tsv or json\n" + Main.USAGE);
@@ -82,12 +80,7 @@ final class CheckCommand {
     /** @param home home directory for the machine-wide config layer; empty skips it */
     static int run(Options options, Path cwd, Optional<Path> home, PrintStream out) throws UsageException {
         var plan = plan(options, cwd);
-        Config rules;
-        try {
-            rules = Config.load(options.config().map(cwd::resolve), plan.gitDir(), home);
-        } catch (ConfigException e) {
-            throw new UsageException(e.getMessage());
-        }
+        var rules = ConfigOption.load(options.config(), cwd, plan.gitDir(), home);
         var findings = new ArrayList<Finding>();
         for (var perFile : Parallel.map(plan.targets(), t -> measure(t, plan, rules, options))) findings.addAll(perFile);
         findings.sort(Finding.ORDER);
@@ -100,13 +93,25 @@ final class CheckCommand {
 
     /** Reads, parses, and measures one file. Runs on a pool thread, so it touches no shared mutable state. */
     private static List<Finding> measure(Target t, Plan plan, Config rules, Options options) throws UsageException {
+        try {
+            return measureFile(t, plan, rules, options);
+        } catch (RuntimeException | StackOverflowError e) { // NFR-5: a parser or metric crash on one file loses only that file
+            return List.of(new Finding.Skipped(t.display(), JavaParser.crashReason(e)));
+        }
+    }
+
+    private static List<Finding> measureFile(Target t, Plan plan, Config rules, Options options) throws UsageException {
         var findings = new ArrayList<Finding>();
         if (rules.excluded(t.repoPath().orElse(Config.NO_REPO_PATH))) return findings;
         String source;
         try {
             source = Files.readString(t.file());
         } catch (IOException e) {
-            throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
+            // An explicit path is the user's input: a usage error. A diff-scope file that vanished or became
+            // unreadable mid-run is just one file the run could not measure.
+            if (!options.paths().isEmpty()) throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
+            findings.add(new Finding.Skipped(t.display(), "cannot read: " + e.getMessage()));
+            return findings;
         }
         if (options.paths().isEmpty() && GENERATED.matcher(source).find()) return findings;
         List<MethodUnit> current;

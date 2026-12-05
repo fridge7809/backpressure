@@ -31,9 +31,8 @@ final class CalibrateCommand {
         var config = Optional.<String>empty();
         var paths = new ArrayList<Path>();
         for (int i = 0; i < args.length; i++) {
-            if (args[i].equals("--config")) {
-                if (i + 1 == args.length) throw new UsageException("--config needs a file\n" + Main.USAGE);
-                config = Optional.of(args[++i]);
+            if (args[i].equals(ConfigOption.FLAG)) {
+                config = Optional.of(ConfigOption.value(args, i++));
             } else if (args[i].startsWith("-")) {
                 throw new UsageException("unknown option: " + args[i] + "\n" + Main.USAGE);
             } else {
@@ -45,12 +44,7 @@ final class CalibrateCommand {
         if (paths.isEmpty()) throw new UsageException(NO_PATHS);
 
         var repo = Repo.find(cwd);
-        Config rules;
-        try {
-            rules = Config.load(config.map(cwd::resolve), repo.map(Repo::gitDir), home);
-        } catch (ConfigException e) {
-            throw new UsageException(e.getMessage());
-        }
+        var rules = ConfigOption.load(config, cwd, repo.map(Repo::gitDir), home);
         Samples samples;
         try {
             var sources = Samples.expand(paths, f -> repo.flatMap(r -> r.relativize(f))

@@ -15,11 +15,11 @@ Shipped defaults are Sonar-style absolutes (for example, cognitive 15) with fixe
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] With `cognitive.threshold=25` in the repo-local config, a new method scoring 20 is not flagged. Deleting the file brings back the next layer's value
-- [ ] `--config` overrides the repo-local file, and the repo-local file overrides the machine-wide file
-- [ ] A `legacy/**` override applies only to paths in the current repo
-- [ ] A disabled metric never flags
-- [ ] Test sources get the lenient defaults
-- [ ] A malformed config file exits 2 with a one-line error
+- [x] With `cognitive.threshold=25` in the repo-local config, a new method scoring 20 is not flagged. Deleting the file brings back the next layer's value
+- [x] `--config` overrides the repo-local file, and the repo-local file overrides the machine-wide file
+- [x] A `legacy/**` override applies only to paths in the current repo
+- [x] A disabled metric never flags
+- [x] Test sources get the lenient defaults
+- [x] A malformed config file exits 2 with a one-line error
