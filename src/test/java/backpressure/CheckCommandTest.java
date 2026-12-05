@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 class CheckCommandTest {
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path outside;
+
     record Run(int exit, String out, String err) {}
 
     static Run run(String... args) {
@@ -30,9 +32,15 @@ class CheckCommandTest {
 
     @Test
     void methodAboveThresholdPrintsTsvRowAndExitsOne() {
-        var r = run("check", DIR + "Tangled.java");
-        assertEquals("file\tmethod\tline\tmetric\tafter\tthreshold\n"
-                + DIR + "Tangled.java\ttangled\t4\tcognitive\t17\t15\n", r.out());
+        // Run from a directory with no repo: the fixture is committed, so from inside the repo it would be compared
+        // with its unchanged base version and print ok.
+        var fixture = java.nio.file.Path.of(DIR + "Tangled.java").toAbsolutePath().toString();
+        var out = new ByteArrayOutputStream();
+        int exit = Main.run(new String[] {"check", fixture}, outside, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        var r = new Run(exit, out.toString(StandardCharsets.UTF_8), "");
+        assertEquals("file\tmethod\tline\tmetric\tchange\trule\n"
+                + fixture + "\ttangled\t4\tcognitive\t17\t>15\n", r.out());
         assertEquals(1, r.exit());
     }
 

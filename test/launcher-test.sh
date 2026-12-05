@@ -37,6 +37,6 @@ rm "$tmp/bin/java"
 
 ln -s "$launcher" "$tmp/bp"
 out=$(cd "$tmp" && JAVA_HOME=$real_java ./bp check "$fixtures/Simple.java"); check "real jdk via symlink from other cwd: ok" 0 "ok" $? "$out"
-out=$(cd / && JAVA_HOME=$real_java "$launcher" check "$fixtures/Tangled.java"); check "real jdk: flag" 1 "tangled	4	cognitive	17	15" $? "$out"
+out=$(cd / && JAVA_HOME=$real_java "$launcher" check "$fixtures/Tangled.java"); check "real jdk: flag" 1 "tangled	4	cognitive	17	>15" $? "$out"
 
 [ "$fails" -eq 0 ] && echo "all launcher tests passed" || { echo "$fails failed"; exit 1; }

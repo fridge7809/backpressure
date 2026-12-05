@@ -1,13 +1,12 @@
 package backpressure.cli;
 
-import backpressure.metrics.Metric;
-import backpressure.metrics.MethodMetrics;
+import backpressure.baseline.Baseline;
 import backpressure.parse.JavaParser;
 import backpressure.parse.MethodUnit;
 import backpressure.parse.UnparseableException;
 import backpressure.report.Finding;
 import backpressure.report.TsvReport;
-import backpressure.scope.ChangedFile;
+import backpressure.rules.Rules;
 import backpressure.scope.DiffScope;
 import backpressure.scope.ScopeException;
 import java.io.IOException;
@@ -17,17 +16,18 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
  * `check [--base <ref>] [paths]`: with paths, measure every method in those files; without, measure only the methods
- * added or modified relative to the diff base. Flags those over threshold.
+ * added or modified relative to the diff base. Each method is compared with its base version when there is one
+ * (FR-2), and flagged by {@link Rules} (FR-3).
  */
 final class CheckCommand {
-    /** Hard-coded until ticket 06 adds config layering. */
-    static final int COGNITIVE_THRESHOLD = 15;
+    static final String BASE_UNPARSEABLE = "base unparseable, methods treated as new";
 
     private static final Pattern GENERATED = Pattern.compile("@(?:[\\w$]+\\.)*Generated\\b");
 
@@ -50,14 +50,24 @@ final class CheckCommand {
         }
     }
 
-    /** A file to measure, the name to show for it, and which of its methods count. */
-    private record Target(String display, Path file, Predicate<MethodUnit> inScope) {}
+    /**
+     * A file to measure, the name to show for it, which of its methods count, and its repo path when it is inside a
+     * git repo (the key for base contents and, later, per-path config).
+     */
+    private record Target(String display, Path file, Predicate<MethodUnit> inScope, Optional<String> repoPath) {}
+
+    private record Plan(List<Target> targets, Map<String, String> baseContents) {}
 
     private CheckCommand() {}
 
     static int run(Options options, Path cwd, PrintStream out) throws UsageException {
+        return run(options, cwd, out, Rules.DEFAULTS);
+    }
+
+    static int run(Options options, Path cwd, PrintStream out, Rules rules) throws UsageException {
+        var plan = plan(options, cwd);
         var findings = new ArrayList<Finding>();
-        for (var t : targets(options, cwd)) {
+        for (var t : plan.targets()) {
             String source;
             try {
                 source = Files.readString(t.file());
@@ -65,41 +75,70 @@ final class CheckCommand {
                 throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
             }
             if (options.paths().isEmpty() && GENERATED.matcher(source).find()) continue;
+            List<MethodUnit> inScope;
             try {
-                for (var m : JavaParser.parse(t.display(), source).methods()) {
-                    if (!t.inScope().test(m)) continue;
-                    int cognitive = MethodMetrics.compute(m).get(Metric.COGNITIVE);
-                    if (cognitive > COGNITIVE_THRESHOLD) {
-                        findings.add(new Finding.Flag(t.display(), m.name(), m.line(), "cognitive", cognitive, COGNITIVE_THRESHOLD));
-                    }
-                }
+                inScope = JavaParser.parse(t.display(), source).methods().stream().filter(t.inScope()).toList();
             } catch (UnparseableException e) {
                 findings.add(new Finding.Skipped(t.display(), e.getMessage()));
+                continue;
             }
+            List<MethodUnit> base = List.of();
+            var baseSource = t.repoPath().map(plan.baseContents()::get);
+            if (baseSource.isPresent() && !inScope.isEmpty()) {
+                try {
+                    base = JavaParser.parse(t.display(), baseSource.get()).methods();
+                } catch (UnparseableException e) {
+                    findings.add(new Finding.Note(t.display(), BASE_UNPARSEABLE));
+                }
+            }
+            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(p), m)));
         }
         findings.sort(Comparator.comparing(Finding::file)); // stable: keeps source order within a file
         TsvReport.write(findings, out);
-        return findings.isEmpty() ? 0 : 1;
+        return findings.stream().anyMatch(f -> !(f instanceof Finding.Note)) ? 1 : 0;
     }
 
-    private static List<Target> targets(Options options, Path cwd) throws UsageException {
-        if (!options.paths().isEmpty()) {
-            return options.paths().stream().map(p -> new Target(p, cwd.resolve(p), m -> true)).toList();
-        }
-        DiffScope scope;
+    private static Plan plan(Options options, Path cwd) throws UsageException {
+        Optional<DiffScope> scope;
         try {
-            scope = DiffScope.resolve(cwd, options.base());
+            scope = Optional.of(DiffScope.resolve(cwd, options.base()));
+        } catch (ScopeException e) {
+            // Explicit paths outside a repo have no base: every method is new.
+            if (options.paths().isEmpty() || options.base().isPresent()) throw new UsageException(e.getMessage());
+            scope = Optional.empty();
+        }
+        List<Target> targets;
+        if (!options.paths().isEmpty()) {
+            var root = scope.map(DiffScope::root);
+            targets = options.paths().stream().map(p -> new Target(p, cwd.resolve(p), m -> true, root.flatMap(r -> repoPath(r, cwd.resolve(p))))).toList();
+        } else {
+            Path base = realPath(cwd); // the root git reports is resolved (macOS: /var -> /private/var)
+            targets = scope.orElseThrow().files().stream().map(f -> new Target(
+                    base.relativize(f.file()).toString().replace('\\', '/'), f.file(),
+                    (Predicate<MethodUnit>) m -> f.touches(m.line(), m.endLine()), Optional.of(f.repoPath()))).toList();
+        }
+        if (scope.isEmpty()) return new Plan(targets, Map.of());
+        try {
+            return new Plan(targets, scope.get().baseContents(targets.stream().flatMap(t -> t.repoPath().stream()).toList()));
         } catch (ScopeException e) {
             throw new UsageException(e.getMessage());
         }
-        Path base;
+    }
+
+    private static Optional<String> repoPath(Path root, Path file) {
         try {
-            base = cwd.toRealPath(); // the root git reports is resolved (macOS: /var -> /private/var)
+            var real = file.toRealPath();
+            return real.startsWith(root) ? Optional.of(root.relativize(real).toString().replace('\\', '/')) : Optional.empty();
         } catch (IOException e) {
-            throw new UsageException("cannot resolve " + cwd + ": " + e.getMessage());
+            return Optional.empty(); // unreadable: reported when the file is read
         }
-        return scope.files().stream().map((ChangedFile f) -> new Target(
-                base.relativize(f.file()).toString().replace('\\', '/'), f.file(),
-                m -> f.touches(m.line(), m.endLine()))).toList();
+    }
+
+    private static Path realPath(Path p) throws UsageException {
+        try {
+            return p.toRealPath();
+        } catch (IOException e) {
+            throw new UsageException("cannot resolve " + p + ": " + e.getMessage());
+        }
     }
 }
