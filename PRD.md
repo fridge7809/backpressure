@@ -166,7 +166,7 @@ An internal runner in `evals/`, not shipped in the plugin. It drives Claude Code
 
 ## Nonfunctional requirements
 
-- NFR-1. Latency: `check` finishes in p95 ≤ 1.5 s wall clock, JVM startup included, for changes of ≤ 20 files on a standard developer laptop. `calibrate` finishes in ≤ 60 s on 1M LOC. These targets are provisional until OQ-2 measures them.
+- NFR-1. Latency: `check` finishes in p95 ≤ 1.5 s wall clock, JVM startup included, for changes of ≤ 20 files on a standard developer laptop. `calibrate` finishes in ≤ 60 s on 1M LOC. The `check` target is confirmed by OQ-2 (docs/latency.md); the `calibrate` target is still provisional.
 - NFR-2. Token cost: ≤ 40 tokens per flag line, checked in a fixture test. Zero flags produce one line.
 - NFR-3. Determinism: identical input, config, and arguments produce byte-identical output. Evals depend on this.
 - NFR-4. Dependencies: JDK modules only (`java.base`, `jdk.compiler`). No third-party libraries. No network access.
@@ -205,11 +205,10 @@ An internal runner in `evals/`, not shipped in the plugin. It drives Claude Code
 
 ## Open questions
 
-- OQ-2. Is plain `java -jar` fast enough for NFR-1? Measure cold start on target laptops. Fallbacks, in order: (a) AppCDS archive, (b) a long-lived process or MCP server, (c) GraalVM native-image per platform. Native-image complicates multi-platform distribution and should be the last resort. Owner: tool lead.
 - OQ-10. Baselines for SM-1 and SM-2: sample review comments on recent agent PRs and categorize them. Owner: requesting team. Needed before launch.
 - OQ-11. Can SM-2 be measured without session telemetry, which NFR-6 rules out? If not, drop it or replace it with an eval-based measure.
 
-Resolved: OQ-1 (D-9), OQ-3 (FR-8), OQ-4 (FR-6), OQ-5 (D-10), OQ-6 (FR-5), OQ-7 (FR-12), OQ-8 (Java only), OQ-9 (FR-10).
+Resolved: OQ-1 (D-9), OQ-3 (FR-8), OQ-4 (FR-6), OQ-5 (D-10), OQ-6 (FR-5), OQ-7 (FR-12), OQ-8 (Java only), OQ-9 (FR-10), OQ-2 (plain `java -jar` meets NFR-1: p95 1.13 s for a 20-file change on an i7-8850H laptop; a self-created AppCDS archive brings warm p95 to 0.95 s; see [docs/latency.md](docs/latency.md)).
 
 ## Acceptance criteria
 

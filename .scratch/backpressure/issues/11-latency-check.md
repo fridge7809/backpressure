@@ -4,8 +4,8 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] p95 cold-start latency is measured and recorded with the method used (runs, machine, change size)
-- [ ] Either NFR-1 is met with plain `java -jar`, or AppCDS is added and the new numbers are recorded
-- [ ] OQ-2 in the PRD is resolved with the measured result
+- [x] p95 cold-start latency is measured and recorded with the method used (runs, machine, change size)
+- [x] Either NFR-1 is met with plain `java -jar`, or AppCDS is added and the new numbers are recorded
+- [x] OQ-2 in the PRD is resolved with the measured result
