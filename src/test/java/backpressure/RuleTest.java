@@ -6,13 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import backpressure.metrics.Metric;
 import backpressure.rules.Rule;
-import backpressure.rules.Rules;
+import backpressure.config.Config;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
 /** The flag rule as a pure function (FR-3). */
 class RuleTest {
-    static final Rule COGNITIVE = Rules.DEFAULTS.ruleFor("A.java", Metric.COGNITIVE);
+    static final Rule COGNITIVE = Config.shipped().ruleFor("A.java", Metric.COGNITIVE);
 
     static boolean fires(Rule r, Integer before, int after) {
         return r.fires(before == null ? OptionalInt.empty() : OptionalInt.of(before), after);
@@ -39,7 +39,7 @@ class RuleTest {
 
     @Test
     void increaseOnTinyMethodIsQuietBelowFloor() {
-        var length = Rules.DEFAULTS.ruleFor("A.java", Metric.LENGTH);
+        var length = Config.shipped().ruleFor("A.java", Metric.LENGTH);
         assertFalse(fires(length, 2, 8), "increase 6 clears the dead band, but 8 is under the floor");
         assertTrue(fires(length, 2, length.floor()));
         assertFalse(fires(COGNITIVE, 2, 7));
@@ -59,12 +59,12 @@ class RuleTest {
 
     @Test
     void addingOneParameterToAModifiedMethodIsQuiet() {
-        assertFalse(fires(Rules.DEFAULTS.ruleFor("A.java", Metric.PARAMS), 7, 8));
+        assertFalse(fires(Config.shipped().ruleFor("A.java", Metric.PARAMS), 7, 8));
     }
 
     @Test
     void everyMetricHasADefault() {
-        for (var m : Metric.values()) Rules.DEFAULTS.ruleFor("x/Y.java", m);
+        for (var m : Metric.values()) Config.shipped().ruleFor("x/Y.java", m);
     }
 
     @Test

@@ -6,6 +6,8 @@ import backpressure.parse.MethodUnit;
 import backpressure.parse.UnparseableException;
 import backpressure.report.Finding;
 import backpressure.report.TsvReport;
+import backpressure.config.Config;
+import backpressure.config.ConfigException;
 import backpressure.rules.Rules;
 import backpressure.scope.DiffScope;
 import backpressure.scope.ScopeException;
@@ -34,10 +36,11 @@ final class CheckCommand {
     enum Format { TSV, JSON }
 
     /** @param all print every metric of every method in scope, flagged or not (FR-3, for humans) */
-    record Options(Optional<String> base, List<String> paths, Format format, boolean all) {
+    record Options(Optional<String> base, List<String> paths, Optional<String> config, Format format, boolean all) {
         static Options parse(String[] args) throws UsageException {
             var paths = new ArrayList<String>();
             Optional<String> base = Optional.empty();
+            Optional<String> config = Optional.empty();
             var format = Format.TSV;
             boolean all = false;
             for (int i = 0; i < args.length; i++) {
@@ -45,6 +48,9 @@ final class CheckCommand {
                 if (a.equals("--base")) {
                     if (i + 1 == args.length) throw new UsageException("--base needs a ref\n" + Main.USAGE);
                     base = Optional.of(args[++i]);
+                } else if (a.equals("--config")) {
+                    if (i + 1 == args.length) throw new UsageException("--config needs a file\n" + Main.USAGE);
+                    config = Optional.of(args[++i]);
                 } else if (a.equals("--format")) {
                     var f = i + 1 == args.length ? "" : args[++i];
                     if (!f.equals("tsv") && !f.equals("json")) throw new UsageException("--format needs tsv or json\n" + Main.USAGE);
@@ -57,7 +63,7 @@ final class CheckCommand {
                     paths.add(a);
                 }
             }
-            return new Options(base, List.copyOf(paths), format, all);
+            return new Options(base, List.copyOf(paths), config, format, all);
         }
     }
 
@@ -67,18 +73,22 @@ final class CheckCommand {
      */
     private record Target(String display, Path file, Predicate<MethodUnit> inScope, Optional<String> repoPath) {}
 
-    private record Plan(List<Target> targets, Map<String, String> baseContents) {}
+    private record Plan(List<Target> targets, Map<String, String> baseContents, Optional<Path> gitDir) {}
 
     private CheckCommand() {}
 
-    static int run(Options options, Path cwd, PrintStream out) throws UsageException {
-        return run(options, cwd, out, Rules.DEFAULTS);
-    }
-
-    static int run(Options options, Path cwd, PrintStream out, Rules rules) throws UsageException {
+    /** @param home home directory for the machine-wide config layer; empty skips it */
+    static int run(Options options, Path cwd, Optional<Path> home, PrintStream out) throws UsageException {
         var plan = plan(options, cwd);
+        Config rules;
+        try {
+            rules = Config.load(options.config().map(cwd::resolve), plan.gitDir(), home);
+        } catch (ConfigException e) {
+            throw new UsageException(e.getMessage());
+        }
         var findings = new ArrayList<Finding>();
         for (var t : plan.targets()) {
+            if (rules.excluded(t.repoPath().orElse(Config.NO_REPO_PATH))) continue;
             String source;
             try {
                 source = Files.readString(t.file());
@@ -102,7 +112,7 @@ final class CheckCommand {
                     findings.add(new Finding.Note(t.display(), BASE_UNPARSEABLE));
                 }
             }
-            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(p), m),
+            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(Config.NO_REPO_PATH), m),
                     options.all()));
         }
         findings.sort(Finding.ORDER);
@@ -132,9 +142,10 @@ final class CheckCommand {
                     base.relativize(f.file()).toString().replace('\\', '/'), f.file(),
                     (Predicate<MethodUnit>) m -> f.touches(m.line(), m.endLine()), Optional.of(f.repoPath()))).toList();
         }
-        if (scope.isEmpty()) return new Plan(targets, Map.of());
+        if (scope.isEmpty()) return new Plan(targets, Map.of(), Optional.empty());
         try {
-            return new Plan(targets, scope.get().baseContents(targets.stream().flatMap(t -> t.repoPath().stream()).toList()));
+            return new Plan(targets, scope.get().baseContents(targets.stream().flatMap(t -> t.repoPath().stream()).toList()),
+                    Optional.of(scope.get().gitDir()));
         } catch (ScopeException e) {
             throw new UsageException(e.getMessage());
         }

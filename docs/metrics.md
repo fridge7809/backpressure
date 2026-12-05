@@ -122,7 +122,7 @@ structural metrics. Parameter count reads the declaration.
 
 ## Default rules
 
-Hard-coded in `backpressure.rules.Rules.DEFAULT_TABLE` until config layering (ticket 06). Thresholds follow the matching Sonar rules. The floor is half the threshold, rounded up.
+These are the shipped config defaults (`backpressure/config/defaults.properties`). Every value can be overridden per machine, per repo, or per path, and test sources get more lenient values; see [config.md](config.md). Thresholds follow the matching Sonar rules. The floor is half the threshold, rounded up.
 
 | Metric | Threshold (new: flag when above) | Dead band (modified: minimum rise) | Floor (modified: minimum new value) | Source |
 |---|---|---|---|---|
