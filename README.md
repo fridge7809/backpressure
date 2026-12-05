@@ -21,6 +21,7 @@ plugin/skills/backpressure/scripts/backpressure check --base main     # changed 
 plugin/skills/backpressure/scripts/backpressure check path/to/A.java  # every method in the given files
 plugin/skills/backpressure/scripts/backpressure check --format json   # same findings as JSON
 plugin/skills/backpressure/scripts/backpressure check --all           # every metric of every method in scope (debugging)
+plugin/skills/backpressure/scripts/backpressure calibrate src/main/java # p50..max per metric; writes p90 thresholds to the repo-local config
 ```
 
 Without paths, only `.java` files are considered, and methods count when a diff hunk touches their lines. Paths under `generated/`, `build/`, or `target/` and files with a `@Generated` annotation are skipped. Outside a git repo, give explicit paths.
