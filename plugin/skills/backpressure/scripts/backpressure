@@ -1,0 +1,50 @@
+#!/bin/sh
+# Launcher for backpressure.jar. Finds a JDK 21+ that has jdk.compiler: $JAVA_HOME first, then java on PATH.
+# Decides by feature version and module presence, never by vendor. Exit 2 if none is found.
+
+# Resolve this script through symlinks so the jar is found from any cwd.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+jar=$(cd "$(dirname "$self")" && pwd -P)/backpressure.jar
+
+# usable <java-binary>: true if it is JDK 21+ with jdk.compiler.
+usable() {
+  [ -x "$1" ] || return 1
+  home=$(dirname "$(dirname "$1")")
+  if [ -f "$home/release" ]; then
+    # Fast path: read the JDK's release file, no JVM start.
+    ver=$(sed -n 's/^JAVA_VERSION="\([0-9]*\).*/\1/p' "$home/release")
+    mods=$(sed -n 's/^MODULES="\(.*\)"/ \1 /p' "$home/release")
+  else
+    # Slow path (e.g. /usr/bin/java stubs): ask the JVM once.
+    mods=$("$1" --list-modules 2>/dev/null) || return 1
+    ver=$(printf '%s\n' "$mods" | sed -n 's/^java\.base@\([0-9]*\).*/\1/p')
+    mods=" $(printf '%s' "$mods" | sed 's/@[^ ]*//' | tr '\n' ' ') "
+  fi
+  [ -n "$ver" ] && [ "$ver" -ge 21 ] 2>/dev/null || return 1
+  case $mods in *" jdk.compiler "*) return 0 ;; esac
+  return 1
+}
+
+java_bin=
+if [ -n "$JAVA_HOME" ] && usable "$JAVA_HOME/bin/java"; then
+  java_bin=$JAVA_HOME/bin/java
+else
+  # Resolve PATH java through symlinks to find its home.
+  candidate=$(command -v java 2>/dev/null)
+  while [ -n "$candidate" ] && [ -L "$candidate" ]; do
+    link=$(readlink "$candidate")
+    case $link in /*) candidate=$link ;; *) candidate=$(dirname "$candidate")/$link ;; esac
+  done
+  if [ -n "$candidate" ] && usable "$candidate"; then java_bin=$candidate; fi
+fi
+
+if [ -z "$java_bin" ]; then
+  echo "backpressure: requires JDK 21 or newer with jdk.compiler (set JAVA_HOME or put java on PATH)" >&2
+  exit 2
+fi
+
+exec "$java_bin" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -jar "$jar" "$@"

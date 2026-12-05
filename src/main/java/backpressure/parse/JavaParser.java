@@ -1,0 +1,68 @@
+package backpressure.parse;
+
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.LineMap;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.JavacTask;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
+
+/** Parses Java source with the javac Tree API (syntax only, no attribution). */
+public final class JavaParser {
+    private static final JavaCompiler COMPILER = ToolProvider.getSystemJavaCompiler();
+
+    private JavaParser() {}
+
+    public static ParsedFile parse(String path, String source) throws UnparseableException {
+        var diagnostics = new DiagnosticCollector<JavaFileObject>();
+        var file = new SimpleJavaFileObject(URI.create("string:///" + path.replace('\\', '/')), JavaFileObject.Kind.SOURCE) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return source;
+            }
+        };
+        var task = (JavacTask) COMPILER.getTask(null, null, diagnostics, List.of("-proc:none"), null, List.of(file));
+        Iterable<? extends CompilationUnitTree> units;
+        try {
+            units = task.parse();
+        } catch (java.io.IOException e) {
+            throw new UnparseableException(e.getMessage());
+        }
+        for (var d : diagnostics.getDiagnostics()) {
+            if (d.getKind() == Diagnostic.Kind.ERROR) {
+                throw new UnparseableException("line " + d.getLineNumber() + ": " + d.getMessage(Locale.ROOT));
+            }
+        }
+        var methods = new ArrayList<MethodUnit>();
+        for (var unit : units) {
+            for (Tree decl : unit.getTypeDecls()) {
+                if (decl instanceof ClassTree c) {
+                    collect(c, "", unit.getLineMap(), unit, task, methods);
+                }
+            }
+        }
+        return new ParsedFile(path, List.copyOf(methods));
+    }
+
+    private static void collect(ClassTree c, String prefix, LineMap lines, CompilationUnitTree unit, JavacTask task, List<MethodUnit> out) {
+        var positions = com.sun.source.util.Trees.instance(task).getSourcePositions();
+        for (Tree member : c.getMembers()) {
+            if (member instanceof MethodTree m && m.getBody() != null) {
+                long line = lines.getLineNumber(positions.getStartPosition(unit, m));
+                out.add(new MethodUnit(prefix + m.getName(), line, m));
+            } else if (member instanceof ClassTree inner) {
+                collect(inner, prefix + inner.getSimpleName() + ".", lines, unit, task, out);
+            }
+        }
+    }
+}

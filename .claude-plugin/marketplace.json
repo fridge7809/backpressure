@@ -1,0 +1,16 @@
+{
+  "name": "backpressure-local",
+  "owner": {
+    "name": "backpressure"
+  },
+  "plugins": [
+    {
+      "name": "backpressure",
+      "source": "./plugin",
+      "description": "Structural metrics on the Java methods you changed, read as directional signals."
+    }
+  ],
+  "metadata": {
+    "description": "Local marketplace for the backpressure plugin."
+  }
+}
