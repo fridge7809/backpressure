@@ -1,5 +1,6 @@
 package backpressure.parse;
 
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.LineMap;
@@ -57,9 +58,12 @@ public final class JavaParser {
     private static void collect(ClassTree c, String prefix, LineMap lines, CompilationUnitTree unit, JavacTask task, List<MethodUnit> out) {
         var positions = com.sun.source.util.Trees.instance(task).getSourcePositions();
         for (Tree member : c.getMembers()) {
+            long line = lines.getLineNumber(positions.getStartPosition(unit, member));
             if (member instanceof MethodTree m && m.getBody() != null) {
-                long line = lines.getLineNumber(positions.getStartPosition(unit, m));
-                out.add(new MethodUnit(prefix + m.getName(), line, m));
+                var name = m.getName().contentEquals("<init>") ? c.getSimpleName() : m.getName();
+                out.add(new MethodUnit(prefix + name, line, m));
+            } else if (member instanceof BlockTree b) {
+                out.add(new MethodUnit(prefix + (b.isStatic() ? "<clinit>" : "<init>"), line, b));
             } else if (member instanceof ClassTree inner) {
                 collect(inner, prefix + inner.getSimpleName() + ".", lines, unit, task, out);
             }

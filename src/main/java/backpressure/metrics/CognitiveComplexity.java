@@ -1,138 +1,32 @@
 package backpressure.metrics;
 
+import backpressure.parse.MethodUnit;
 import com.sun.source.tree.*;
-import com.sun.source.util.TreeScanner;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * Basic cognitive complexity (SonarSource whitepaper shape). Ticket 04 aligns the edge cases
- * (recursion, else-if nesting details, switch expressions, etc.).
- */
-final class CognitiveComplexity extends TreeScanner<Void, Void> {
+/** Cognitive complexity per the SonarSource whitepaper v1.7; see docs/metrics.md. */
+final class CognitiveComplexity extends UnitScanner {
     private int total;
-    private int nesting;
 
-    static int of(MethodTree method) {
-        var c = new CognitiveComplexity();
-        if (method.getBody() != null) {
-            method.getBody().accept(c, null);
-        }
+    private CognitiveComplexity(MethodUnit unit) {
+        super(unit);
+    }
+
+    static int of(MethodUnit unit) {
+        var c = new CognitiveComplexity(unit);
+        c.walk();
         return c.total;
     }
 
-    private void structural() {
+    @Override
+    protected void structure(Tree t) {
         total += 1 + nesting;
     }
 
-    private void nested(Tree t) {
-        if (t == null) return;
-        nesting++;
-        scan(t, null);
-        nesting--;
-    }
-
     @Override
-    public Void visitIf(IfTree t, Void v) {
-        structural();
-        return visitIfChain(t);
-    }
-
-    private Void visitIfChain(IfTree t) {
-        scan(t.getCondition(), null);
-        nested(t.getThenStatement());
-        var otherwise = t.getElseStatement();
-        if (otherwise instanceof IfTree elseIf) {
-            total += 1;
-            return visitIfChain(elseIf);
-        }
-        if (otherwise != null) {
-            total += 1;
-            nested(otherwise);
-        }
-        return null;
-    }
-
-    @Override
-    public Void visitForLoop(ForLoopTree t, Void v) {
-        structural();
-        scan(t.getInitializer(), null);
-        scan(t.getCondition(), null);
-        scan(t.getUpdate(), null);
-        nested(t.getStatement());
-        return null;
-    }
-
-    @Override
-    public Void visitEnhancedForLoop(EnhancedForLoopTree t, Void v) {
-        structural();
-        scan(t.getExpression(), null);
-        nested(t.getStatement());
-        return null;
-    }
-
-    @Override
-    public Void visitWhileLoop(WhileLoopTree t, Void v) {
-        structural();
-        scan(t.getCondition(), null);
-        nested(t.getStatement());
-        return null;
-    }
-
-    @Override
-    public Void visitDoWhileLoop(DoWhileLoopTree t, Void v) {
-        structural();
-        scan(t.getCondition(), null);
-        nested(t.getStatement());
-        return null;
-    }
-
-    @Override
-    public Void visitSwitch(SwitchTree t, Void v) {
-        structural();
-        scan(t.getExpression(), null);
-        nesting++;
-        scan(t.getCases(), null);
-        nesting--;
-        return null;
-    }
-
-    @Override
-    public Void visitSwitchExpression(SwitchExpressionTree t, Void v) {
-        structural();
-        scan(t.getExpression(), null);
-        nesting++;
-        scan(t.getCases(), null);
-        nesting--;
-        return null;
-    }
-
-    @Override
-    public Void visitCatch(CatchTree t, Void v) {
-        structural();
-        nested(t.getBlock());
-        return null;
-    }
-
-    @Override
-    public Void visitConditionalExpression(ConditionalExpressionTree t, Void v) {
-        structural();
-        scan(t.getCondition(), null);
-        nested(t.getTrueExpression());
-        nested(t.getFalseExpression());
-        return null;
-    }
-
-    @Override
-    public Void visitLambdaExpression(LambdaExpressionTree t, Void v) {
-        nested(t.getBody());
-        return null;
-    }
-
-    @Override
-    public Void visitClass(ClassTree t, Void v) {
-        nesting++;
-        scan(t.getMembers(), null);
-        nesting--;
-        return null;
+    protected void elseBranch(Tree t) {
+        total += 1;
     }
 
     @Override
@@ -147,32 +41,57 @@ final class CognitiveComplexity extends TreeScanner<Void, Void> {
         return null;
     }
 
+    /** Direct recursion: a call to the unit's own name with the same argument count. */
+    @Override
+    public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
+        var name = unit.simpleName();
+        if (name != null && t.getArguments().size() == unit.parameterCount() && calledName(t.getMethodSelect()).equals(name)) {
+            total += 1;
+        }
+        return super.visitMethodInvocation(t, v);
+    }
+
+    private static String calledName(ExpressionTree select) {
+        if (select instanceof IdentifierTree id) return id.getName().toString();
+        if (select instanceof MemberSelectTree ms && ms.getExpression() instanceof IdentifierTree q
+                && q.getName().contentEquals("this")) {
+            return ms.getIdentifier().toString();
+        }
+        return "";
+    }
+
+    /**
+     * A chain of && and || (through parentheses) is read in source order; each run of the same
+     * operator scores +1. A negation or any other expression breaks the chain.
+     */
     @Override
     public Void visitBinary(BinaryTree t, Void v) {
-        var kind = t.getKind();
-        if (kind == Tree.Kind.CONDITIONAL_AND || kind == Tree.Kind.CONDITIONAL_OR) {
-            // Count each run of identical operators once: a + only when the parent differs.
-            countSequences(t, null);
-            return null;
+        if (!isLogical(t)) return super.visitBinary(t, v);
+        var operators = new ArrayList<Tree.Kind>();
+        var operands = new ArrayList<ExpressionTree>();
+        flatten(t, operators, operands);
+        Tree.Kind previous = null;
+        for (var op : operators) {
+            if (op != previous) total += 1;
+            previous = op;
         }
-        return super.visitBinary(t, v);
+        scan(operands, null);
+        return null;
     }
 
-    private void countSequences(ExpressionTree e, Tree.Kind parent) {
-        var inner = stripParens(e);
-        if (inner instanceof BinaryTree b
-                && (b.getKind() == Tree.Kind.CONDITIONAL_AND || b.getKind() == Tree.Kind.CONDITIONAL_OR)) {
-            if (b.getKind() != parent) total += 1;
-            countSequences(b.getLeftOperand(), b.getKind());
-            // A right operand starts a new sequence in source order unless it continues the same operator.
-            countSequences(b.getRightOperand(), b.getKind());
+    private static void flatten(ExpressionTree e, List<Tree.Kind> operators, List<ExpressionTree> operands) {
+        var inner = e;
+        while (inner instanceof ParenthesizedTree p) inner = p.getExpression();
+        if (inner instanceof BinaryTree b && isLogical(b)) {
+            flatten(b.getLeftOperand(), operators, operands);
+            operators.add(b.getKind());
+            flatten(b.getRightOperand(), operators, operands);
         } else {
-            scan(e, null);
+            operands.add(e);
         }
     }
 
-    private static ExpressionTree stripParens(ExpressionTree e) {
-        while (e instanceof ParenthesizedTree p) e = p.getExpression();
-        return e;
+    private static boolean isLogical(Tree t) {
+        return t.getKind() == Tree.Kind.CONDITIONAL_AND || t.getKind() == Tree.Kind.CONDITIONAL_OR;
     }
 }
