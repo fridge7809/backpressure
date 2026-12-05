@@ -39,4 +39,17 @@ ln -s "$launcher" "$tmp/bp"
 out=$(cd "$tmp" && JAVA_HOME=$real_java ./bp check "$fixtures/Simple.java"); check "real jdk via symlink from other cwd: ok" 0 "ok" $? "$out"
 out=$(cd / && JAVA_HOME=$real_java "$launcher" check "$fixtures/Tangled.java"); check "real jdk: flag" 1 "tangled	4	cognitive	17	15" $? "$out"
 
+# AppCDS: the first run writes one archive to the user cache, later runs reuse it, and stdout stays clean.
+mkdir -p "$tmp/home"
+for run in first second; do
+  out=$(cd / && HOME=$tmp/home XDG_CACHE_HOME= JAVA_HOME=$real_java "$launcher" check "$fixtures/Simple.java" 2>/dev/null)
+  rc=$?; [ "$out" = ok ] || rc=99
+  check "appcds $run run: stdout is exactly ok" 0 "ok" $rc "$out"
+done
+n=$(find "$tmp/home" -name 'backpressure-*.jsa' | wc -l | tr -d ' ')
+check "appcds: one archive in the cache dir" 0 "1" 0 "$n"
+# Unwritable cache: still runs, without an archive.
+out=$(cd / && HOME=/nonexistent XDG_CACHE_HOME= JAVA_HOME=$real_java "$launcher" check "$fixtures/Simple.java" 2>&1)
+check "appcds: unusable cache dir still runs" 0 "ok" $? "$out"
+
 [ "$fails" -eq 0 ] && echo "all launcher tests passed" || { echo "$fails failed"; exit 1; }

@@ -47,4 +47,21 @@ if [ -z "$java_bin" ]; then
   exit 2
 fi
 
-exec "$java_bin" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -jar "$jar" "$@"
+# Dynamic AppCDS archive in the user cache dir: the JVM writes it on the first run and maps it on later runs
+# (see docs/latency.md). JDK 21 does not rebuild it when the jar changes, so the name carries a key of the JDK
+# and a key of the jar; a new jar gets a new file and the stale one for that JDK is removed.
+# If the cache dir is unusable, run without it.
+case $(uname -s 2>/dev/null) in
+  Darwin) cache=$HOME/Library/Caches/backpressure ;;
+  *) cache=${XDG_CACHE_HOME:-$HOME/.cache}/backpressure ;;
+esac
+set -- -jar "$jar" "$@"
+if [ -n "$HOME" ] && mkdir -p "$cache" 2>/dev/null && [ -w "$cache" ]; then
+  jdk_key=$( { printf '%s\n' "$java_bin"; cat "$home/release" 2>/dev/null; } | cksum | cut -d' ' -f1)
+  jar_key=$(cksum < "$jar" | cut -d' ' -f1)
+  archive=$cache/backpressure-$jdk_key-$jar_key.jsa
+  [ -f "$archive" ] || rm -f "$cache/backpressure-$jdk_key-"*.jsa
+  set -- -XX:+AutoCreateSharedArchive "-XX:SharedArchiveFile=$archive" "$@"
+fi
+
+exec "$java_bin" -Xlog:disable -Xlog:all=error:stderr -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto "$@"
