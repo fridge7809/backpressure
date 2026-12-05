@@ -4,3 +4,4 @@ target/
 .DS_Store
 # The plugin ships the prebuilt jar.
 !plugin/skills/backpressure/scripts/backpressure.jar
+.claude/
