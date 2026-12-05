@@ -5,6 +5,7 @@ import backpressure.metrics.Metric;
 import backpressure.metrics.MethodMetrics;
 import backpressure.metrics.Metrics;
 import backpressure.parse.JavaParser;
+import backpressure.parse.Parallel;
 import backpressure.parse.UnparseableException;
 import backpressure.scope.DiffScope;
 import java.io.IOException;
@@ -63,25 +64,40 @@ public record Samples(List<Sample> units, int skipped, long lines) {
         return false;
     }
 
-    /** Parses and measures each source not excluded by config and not marked {@code @Generated}. */
+    /** One file's contribution: its samples, or {@code parsed == false} when it did not parse. */
+    private record FileSamples(List<Sample> units, boolean parsed, long lines) {
+        static final FileSamples NONE = new FileSamples(List.of(), true, 0);
+    }
+
+    /**
+     * Parses and measures each source not excluded by config and not marked {@code @Generated}. Files run in
+     * parallel; samples keep input order.
+     */
     public static Samples collect(List<Source> sources, Config config) throws IOException {
         var units = new ArrayList<Sample>();
         int skipped = 0;
         long lines = 0;
-        for (var s : sources) {
-            if (config.excluded(s.path())) continue;
-            var text = Files.readString(s.file());
-            if (GENERATED.matcher(text).find()) continue;
-            try {
-                for (var m : JavaParser.parse(s.path(), text).methods()) {
-                    units.add(new Sample(s.path(), m.name(), MethodMetrics.compute(m)));
-                }
-                lines += text.lines().count();
-            } catch (UnparseableException e) {
-                skipped++;
-            }
+        for (var f : Parallel.map(sources, s -> measure(s, config))) {
+            units.addAll(f.units());
+            if (!f.parsed()) skipped++;
+            lines += f.lines();
         }
         return new Samples(List.copyOf(units), skipped, lines);
+    }
+
+    private static FileSamples measure(Source s, Config config) throws IOException {
+        if (config.excluded(s.path())) return FileSamples.NONE;
+        var text = Files.readString(s.file());
+        if (GENERATED.matcher(text).find()) return FileSamples.NONE;
+        try {
+            var units = new ArrayList<Sample>();
+            for (var m : JavaParser.parse(s.path(), text).methods()) {
+                units.add(new Sample(s.path(), m.name(), MethodMetrics.compute(m)));
+            }
+            return new FileSamples(units, true, text.lines().count());
+        } catch (UnparseableException e) {
+            return new FileSamples(List.of(), false, 0);
+        }
     }
 
     /**

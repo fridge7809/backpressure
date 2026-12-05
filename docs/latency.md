@@ -41,11 +41,37 @@ For scale, a run that fails at once in git (`--base nosuchref`) takes about 200 
    - The launcher passes `-Xlog:disable -Xlog:all=error:stderr`. Without it, the JVM prints CDS warnings ("Skipping ... JFR event class") to stdout while it writes the archive, and they would corrupt the TSV report.
    - If the cache dir cannot be created or written, the launcher runs without the archive.
    - Cost: the first run after an install, a plugin update, or a JDK change writes the archive, which takes about 1.3 s (p95 1.64 s). That is one run per jar and JDK pair, so it does not count against the NFR-1 p95.
-3. **Parallel parsing (NFR-7): gain measured, not adopted yet.** A prototype that parsed the 20 files in a `parallelStream` cut p50 by 160 ms and p95 by 130 ms, at about twice the CPU time. It is not in this change, because issue 03 (baseline deltas) is rewriting the same loop in `CheckCommand.run` in parallel and will also parse each file's base version, which doubles the parse work. Adopt parallel parsing after issue 03 lands and re-measure then. The ordering contract (findings sorted by file, stable within a file) already holds for an ordered parallel stream.
+3. **Parallel parsing (NFR-7): adopted** after issues 03, 06, 07, and 08 landed. See "Parallel per-file work" below.
 4. **No escalation.** A daemon, MCP server, or native-image is not needed.
 
 ## Caveats
 
-- This measurement predates issue 03. Once `check` reads base file contents (`DiffScope.baseContents`, one `git cat-file --batch` call) and parses them, it adds one git process and up to 20 more parses. The `--base HEAD` row covers base-revision resolution but not base parsing. Re-run the harness after issue 03.
+- The tables above predate issue 03; the "Parallel per-file work" section re-measures on the code after it. Once `check` reads base file contents (`DiffScope.baseContents`, one `git cat-file --batch` call) and parses them, it adds one git process and up to 20 more parses. The `--base HEAD` row covers base-revision resolution but not base parsing. Re-run the harness after issue 03.
 - The stand-in repo is commons-lang, not the internal repo. Latency depends on the size of the changed files and the cost of `git diff`, not on the total repo size, so the result should carry over unless the internal repo's `git status` is much slower (for example, a very large working tree).
 - Harness: interleaved Python timer, 40 rounds. The scripts were throwaway and are not checked in. To reproduce, apply a similar 20-file change in a scratch clone and run `hyperfine -N --warmup 3 --runs 40 '<launcher> check'` from its root.
+
+## Parallel per-file work (re-measured after issues 03, 06, 07, 08)
+
+Measured 2026-12-05, same machine, JDK, corpus, and 20-file change as above (load average about 3). The harness ran 40 interleaved rounds of `before` (current main: sequential loop, which now also parses each file's base version) and `after` (this change), each through the real launcher with a warm AppCDS archive in its own `HOME`, so the two jars do not evict each other's archive. Each run's exit code and `ok` output were checked. Before the timed rounds, the harness checked that both builds print byte-identical output for `check`, `check --all` (11 KB of TSV), and `check --all --format json`.
+
+| Variant (AppCDS warm, ms) | p50 | p95 | max |
+|---|---|---|---|
+| Sequential (main) | 849 | 903 | 910 |
+| Parallel per-file work | 652 | 670 | 738 |
+
+`calibrate src/main/java` on commons-lang (267 files, 4453 units, 107k lines), 10 interleaved runs each, identical output:
+
+| Variant (AppCDS warm, ms) | median | max |
+|---|---|---|
+| Sequential (main) | 1198 | 1514 |
+| Parallel | 706 | 739 |
+
+Scaled linearly, that is about 7 s per 1M LOC, well within the provisional NFR-1 `calibrate` budget of 60 s.
+
+Decision: adopted for both commands, in the shared helper `backpressure.parse.Parallel`.
+
+- Each file's work (read, Generated check, parse current and base, metrics, baseline and fragmentation flags) runs on a fixed pool of min(files, cores) daemon threads. Results are collected in input order, and `check` then sorts with `Finding.ORDER` as before, so completion order never reaches the output (NFR-3).
+- Errors behave as before: if files fail (for example, cannot be read), the error of the first failing file in input order is raised, and the exit code stays 2. Skipped files and base-unparseable notes are per-file findings and are unchanged. Config errors are raised before any file work starts.
+- Two files or fewer run on the calling thread, which avoids the pool for the common one- and two-file change. This threshold was not measured separately; at that size JVM start dominates (NFR-7).
+- Every parse creates its own `JavacTask`. `ToolProvider.getSystemJavaCompiler()` returns a fresh `JavacTool`, which keeps no mutable state of its own (each `getTask` builds a new javac `Context`), but its javadoc makes no thread-safety promise. `JavaParser` therefore holds one compiler per thread in a `ThreadLocal`; the cost is one small object per pool thread.
+- `ParallelCheckTest` runs `check --all` over 40 files of mixed size (including unparseable ones) 20 times in TSV and JSON, and in reversed argument order, and asserts byte-identical output. It also checks that with two unreadable files, the first in input order is the one reported.

@@ -4,6 +4,7 @@ import backpressure.baseline.Baseline;
 import backpressure.baseline.Fragmentation;
 import backpressure.parse.JavaParser;
 import backpressure.parse.MethodUnit;
+import backpressure.parse.Parallel;
 import backpressure.parse.UnparseableException;
 import backpressure.report.Finding;
 import backpressure.report.TsvReport;
@@ -88,46 +89,51 @@ final class CheckCommand {
             throw new UsageException(e.getMessage());
         }
         var findings = new ArrayList<Finding>();
-        for (var t : plan.targets()) {
-            if (rules.excluded(t.repoPath().orElse(Config.NO_REPO_PATH))) continue;
-            String source;
-            try {
-                source = Files.readString(t.file());
-            } catch (IOException e) {
-                throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
-            }
-            if (options.paths().isEmpty() && GENERATED.matcher(source).find()) continue;
-            List<MethodUnit> current;
-            List<MethodUnit> inScope;
-            try {
-                current = JavaParser.parse(t.display(), source).methods();
-                inScope = current.stream().filter(t.inScope()).toList();
-            } catch (UnparseableException e) {
-                findings.add(new Finding.Skipped(t.display(), e.getMessage()));
-                continue;
-            }
-            List<MethodUnit> base = List.of();
-            var baseSource = t.repoPath().map(plan.baseContents()::get);
-            if (baseSource.isPresent() && !inScope.isEmpty()) {
-                try {
-                    base = JavaParser.parse(t.display(), baseSource.get()).methods();
-                } catch (UnparseableException e) {
-                    findings.add(new Finding.Note(t.display(), BASE_UNPARSEABLE));
-                }
-            }
-            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(Config.NO_REPO_PATH), m),
-                    options.all()));
-            if (!inScope.isEmpty()) { // a file with no changed method has no new helpers
-                findings.addAll(Fragmentation.flags(t.display(), current, base, rules.fragmentationHelpers(),
-                        rules.fragmentationMaxCognitive()));
-            }
-        }
+        for (var perFile : Parallel.map(plan.targets(), t -> measure(t, plan, rules, options))) findings.addAll(perFile);
         findings.sort(Finding.ORDER);
         switch (options.format()) {
             case TSV -> TsvReport.write(findings, out);
             case JSON -> JsonReport.write(findings, out);
         }
         return findings.stream().anyMatch(f -> f instanceof Finding.Skipped || f instanceof Finding.Fragmentation || f instanceof Finding.Flag x && x.fired()) ? 1 : 0;
+    }
+
+    /** Reads, parses, and measures one file. Runs on a pool thread, so it touches no shared mutable state. */
+    private static List<Finding> measure(Target t, Plan plan, Config rules, Options options) throws UsageException {
+        var findings = new ArrayList<Finding>();
+        if (rules.excluded(t.repoPath().orElse(Config.NO_REPO_PATH))) return findings;
+        String source;
+        try {
+            source = Files.readString(t.file());
+        } catch (IOException e) {
+            throw new UsageException("cannot read " + t.display() + ": " + e.getMessage());
+        }
+        if (options.paths().isEmpty() && GENERATED.matcher(source).find()) return findings;
+        List<MethodUnit> current;
+        List<MethodUnit> inScope;
+        try {
+            current = JavaParser.parse(t.display(), source).methods();
+            inScope = current.stream().filter(t.inScope()).toList();
+        } catch (UnparseableException e) {
+            findings.add(new Finding.Skipped(t.display(), e.getMessage()));
+            return findings;
+        }
+        List<MethodUnit> base = List.of();
+        var baseSource = t.repoPath().map(plan.baseContents()::get);
+        if (baseSource.isPresent() && !inScope.isEmpty()) {
+            try {
+                base = JavaParser.parse(t.display(), baseSource.get()).methods();
+            } catch (UnparseableException e) {
+                findings.add(new Finding.Note(t.display(), BASE_UNPARSEABLE));
+            }
+        }
+        findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(Config.NO_REPO_PATH), m),
+                options.all()));
+        if (!inScope.isEmpty()) { // a file with no changed method has no new helpers
+            findings.addAll(Fragmentation.flags(t.display(), current, base, rules.fragmentationHelpers(),
+                    rules.fragmentationMaxCognitive()));
+        }
+        return findings;
     }
 
     private static Plan plan(Options options, Path cwd) throws UsageException {
