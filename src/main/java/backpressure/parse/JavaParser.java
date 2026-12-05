@@ -59,7 +59,8 @@ public final class JavaParser {
         for (Tree member : c.getMembers()) {
             if (member instanceof MethodTree m && m.getBody() != null) {
                 long line = lines.getLineNumber(positions.getStartPosition(unit, m));
-                out.add(new MethodUnit(prefix + m.getName(), line, m));
+                long endLine = lines.getLineNumber(positions.getEndPosition(unit, m));
+                out.add(new MethodUnit(prefix + m.getName(), line, m, endLine));
             } else if (member instanceof ClassTree inner) {
                 collect(inner, prefix + inner.getSimpleName() + ".", lines, unit, task, out);
             }

@@ -16,8 +16,12 @@ The jar is committed so the plugin works without a build step. Rebuild and commi
 ## Run
 
 ```sh
-plugin/skills/backpressure/scripts/backpressure check path/to/A.java path/to/B.java
+plugin/skills/backpressure/scripts/backpressure check                 # changed methods vs HEAD (staged, unstaged, untracked)
+plugin/skills/backpressure/scripts/backpressure check --base main     # changed methods vs git merge-base main HEAD
+plugin/skills/backpressure/scripts/backpressure check path/to/A.java  # every method in the given files
 ```
+
+Without paths, only `.java` files are considered, and methods count when a diff hunk touches their lines. Paths under `generated/`, `build/`, or `target/` and files with a `@Generated` annotation are skipped. Outside a git repo, give explicit paths.
 
 Output is `ok` (exit 0), or a TSV with header `file method line metric after threshold` (exit 1). Unparseable files appear as `skipped` rows (exit 1). Exit 2 means a tool error, including "no JDK 21+ found".
 
@@ -31,6 +35,7 @@ plugin/.claude-plugin/plugin.json
 plugin/skills/backpressure/SKILL.md  stub skill
 plugin/skills/backpressure/scripts/  launcher (POSIX sh) + backpressure.jar
 src/main/java/backpressure/
+  scope/    git diff scope: changed files, line ranges, base revision and contents
   cli/      argument parsing, subcommand dispatch, exit codes
   parse/    javac Tree API parsing into MethodUnits
   metrics/  per-method metric computation

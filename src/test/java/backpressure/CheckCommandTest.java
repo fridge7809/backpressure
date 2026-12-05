@@ -54,6 +54,5 @@ class CheckCommandTest {
     void unknownSubcommandExitsTwo() {
         assertEquals(2, run("frobnicate").exit());
         assertEquals(2, run().exit());
-        assertEquals(2, run("check").exit());
     }
 }
