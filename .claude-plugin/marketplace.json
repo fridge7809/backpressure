@@ -1,16 +1,19 @@
 {
-  "name": "backpressure-local",
+  "name": "backpressure",
   "owner": {
-    "name": "backpressure"
+    "name": "Christian Nielsen"
+  },
+  "metadata": {
+    "description": "Marketplace for the backpressure plugin.",
+    "version": "0.1.0"
   },
   "plugins": [
     {
       "name": "backpressure",
       "source": "./plugin",
-      "description": "Structural metrics on the Java methods you changed, read as directional signals."
+      "description": "Structural metrics on the Java methods you changed, read as directional signals.",
+      "version": "0.1.0",
+      "category": "development"
     }
-  ],
-  "metadata": {
-    "description": "Local marketplace for the backpressure plugin."
-  }
+  ]
 }

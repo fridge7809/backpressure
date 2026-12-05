@@ -2,6 +2,10 @@
 
 Java CLI that measures structural metrics on methods, shipped as a Claude Code plugin. See `PRD.md`.
 
+## Install
+
+Install from the Claude Code or Codex marketplace: see [docs/install.md](docs/install.md). Requires JDK 21+.
+
 ## Build
 
 Requires JDK 21+ and Maven 3.9.
@@ -46,7 +50,9 @@ The launcher looks at `$JAVA_HOME`, then `java` on `PATH`. It accepts a JDK whos
 ```
 .claude-plugin/marketplace.json      local marketplace pointing at ./plugin
 plugin/.claude-plugin/plugin.json
-plugin/skills/backpressure/SKILL.md  stub skill
+plugin/.codex-plugin/plugin.json
+.agents/plugins/marketplace.json     Codex marketplace pointing at ./plugin
+plugin/skills/backpressure/SKILL.md  the skill
 plugin/skills/backpressure/scripts/  launcher (POSIX sh) + backpressure.jar
 src/main/java/backpressure/
   scope/    git diff scope: changed files, line ranges, base revision and contents

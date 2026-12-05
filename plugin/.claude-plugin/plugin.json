@@ -2,8 +2,9 @@
   "name": "backpressure",
   "version": "0.1.0",
   "description": "Structural metrics on the Java methods you changed, read as directional signals.",
-  "license": "UNLICENSED",
   "author": {
-    "name": "backpressure"
-  }
+    "name": "Christian Nielsen"
+  },
+  "license": "UNLICENSED",
+  "keywords": ["java", "complexity", "code-quality", "metrics"]
 }
