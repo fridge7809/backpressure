@@ -1,0 +1,9 @@
+order	O2
+customer	C2
+date	2026-02-01
+status	placed
+line	T	3	3333	9999
+subtotal	9999
+discount	200
+tax	0
+total	9799

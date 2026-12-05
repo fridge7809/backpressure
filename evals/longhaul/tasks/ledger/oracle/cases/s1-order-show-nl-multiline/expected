@@ -1,0 +1,10 @@
+order	O1
+customer	C4
+date	2026-02-10
+status	placed
+line	PEN	4	250	1000
+line	MUG	1	1999	1999
+line	BOOK	2	1234	2468
+subtotal	5467
+tax	1148
+total	6615

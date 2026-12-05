@@ -1,0 +1,10 @@
+order	O1
+customer	C1
+date	2026-03-02
+status	shipped
+line	MUG	7	1999	13993
+line	B	3	333	999
+subtotal	14992
+discount	5098
+tax	1880
+total	11774

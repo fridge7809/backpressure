@@ -1,0 +1,2 @@
+fill C1 A1:B1
+fill C1 C2

@@ -1,0 +1,1 @@
+customer frobnicate --db $WORK/db --id C1

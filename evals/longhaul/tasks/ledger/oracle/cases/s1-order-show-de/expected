@@ -1,0 +1,8 @@
+order	O1
+customer	C1
+date	2026-01-05
+status	placed
+line	MUG	3	1999	5997
+subtotal	5997
+tax	1139
+total	7136

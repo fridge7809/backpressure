@@ -1,0 +1,1 @@
+customer show --db $WORK/db --id C2

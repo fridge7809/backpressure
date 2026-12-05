@@ -1,0 +1,2 @@
+name rate := A1
+B1 := =  rate * 2 + sum( Rate )

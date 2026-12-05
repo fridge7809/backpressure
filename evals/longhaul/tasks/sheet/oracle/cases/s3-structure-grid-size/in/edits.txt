@@ -1,0 +1,6 @@
+insert-row 3
+delete-row 10
+insert-col C
+delete-col A
+D5 := x
+delete-row 1

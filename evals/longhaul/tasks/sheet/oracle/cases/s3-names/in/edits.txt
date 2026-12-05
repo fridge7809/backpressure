@@ -1,0 +1,9 @@
+name SALES := A1:C1
+? A2
+name Total := c1
+? C2
+name SALES := A1:A1
+? A2
+? B2
+A3 := =SALES*10
+A3 := =UNDEFINED+1

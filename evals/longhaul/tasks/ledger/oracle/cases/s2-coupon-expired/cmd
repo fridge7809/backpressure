@@ -1,0 +1,1 @@
+order create --db $WORK/db --customer C2 --date 2026-04-01 --line LAMP:2 --coupon S10

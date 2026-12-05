@@ -1,0 +1,1 @@
+query $WORK/g.ch 1 3 --avoid motorway --metric time

@@ -1,0 +1,9 @@
+order	O1
+customer	C2
+date	2026-02-12
+status	placed
+line	LAMP	2	4550	9100
+line	PEN	3	250	750
+subtotal	9850
+tax	0
+total	9850

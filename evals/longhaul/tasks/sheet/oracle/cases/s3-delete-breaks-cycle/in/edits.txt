@@ -1,0 +1,3 @@
+? A1
+delete-row 2
+? A1

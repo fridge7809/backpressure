@@ -1,0 +1,4 @@
+delete-row 3
+delete-row 4
+delete-row 2
+delete-row 3

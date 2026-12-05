@@ -1,0 +1,11 @@
+name NUMS := A1:A3
+insert-row 2
+A2 := 10
+? B4
+delete-row 1
+? B3
+name ONE := A1
+C3 := =ONE
+? C3
+delete-row 1
+? C2

@@ -1,0 +1,1 @@
+query $WORK/g.ch 25 751 --metric time --avoid residential

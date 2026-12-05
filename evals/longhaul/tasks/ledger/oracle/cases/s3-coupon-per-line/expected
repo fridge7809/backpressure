@@ -1,0 +1,11 @@
+order	O1
+customer	C1
+date	2026-03-02
+status	placed
+line	MUG	7	1999	13993
+line	PEN	3	250	750
+line	BOOK	1	1234	1234
+subtotal	15977
+discount	5196
+tax	2048
+total	12829

@@ -1,0 +1,2 @@
+delete-col Z
+insert-col AA

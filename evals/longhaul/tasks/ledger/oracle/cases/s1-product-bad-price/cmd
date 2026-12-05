@@ -1,0 +1,1 @@
+product add --db $WORK/db --sku X --name X --price 12.50 --stock 1

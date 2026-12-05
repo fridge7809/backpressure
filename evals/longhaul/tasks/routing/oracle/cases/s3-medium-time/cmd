@@ -1,0 +1,1 @@
+route $DATA/small/medium5.csv 10 601 --metric time

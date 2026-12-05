@@ -1,0 +1,1 @@
+query --metric time $WORK/g.ch 1 3

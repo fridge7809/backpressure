@@ -1,0 +1,9 @@
+order	O2
+customer	C1
+date	2026-02-01
+status	placed
+line	LAMP	2	4550	9100
+subtotal	9100
+discount	455
+tax	1643
+total	10288

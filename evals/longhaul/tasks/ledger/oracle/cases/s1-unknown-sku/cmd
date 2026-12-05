@@ -1,0 +1,1 @@
+order create --db $WORK/db --customer C1 --date 2026-01-05 --line PEN:1 --line NOPE:1

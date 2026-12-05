@@ -1,0 +1,1 @@
+customer add --db $WORK/db --id C1 --name "Ada Lovelace" --country DE

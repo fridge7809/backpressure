@@ -1,0 +1,3 @@
+fill B1 B2:B3
+insert-row 1
+insert-col A

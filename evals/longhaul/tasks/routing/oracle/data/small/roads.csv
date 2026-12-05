@@ -1,0 +1,11 @@
+from,to,distance_m,time_s,road_class
+1,2,1000,40,motorway
+2,3,1000,40,motorway
+1,4,600,60,residential
+4,3,600,60,residential
+1,5,300,30,primary
+5,3,800,80,primary
+3,6,2000,900,ferry
+6,7,10,1,residential
+3,8,5000,300,primary
+8,7,5000,300,primary

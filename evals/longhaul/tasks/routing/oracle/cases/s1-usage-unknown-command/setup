@@ -1,0 +1,2 @@
+#!/bin/sh
+java -jar "$JAR" route "$DATA/small/tiny.csv" 1 4 | grep -qx "distance 215"

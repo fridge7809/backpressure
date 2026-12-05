@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+"$DATA/../gen/ensure-data.sh"
+java -jar "$JAR" preprocess "$DATA/small/bigids.csv" "$WORK/g.ch"

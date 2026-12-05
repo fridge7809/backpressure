@@ -1,0 +1,3 @@
+#!/bin/sh
+# Generates the large inputs on first use (idempotent, safe to run concurrently).
+exec python3 "$DATA/../gen/gen.py" "$DATA"

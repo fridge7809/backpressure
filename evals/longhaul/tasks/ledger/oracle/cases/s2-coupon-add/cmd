@@ -1,0 +1,1 @@
+coupon add --db $WORK/db --code S10 --percent 10 --expires 2026-03-31

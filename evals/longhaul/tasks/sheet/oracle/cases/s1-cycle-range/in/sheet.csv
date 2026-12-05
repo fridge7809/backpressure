@@ -1,0 +1,3 @@
+=SUM(A2:A3),=SUM(B1:B2),=COUNT(A1:C1)
+4,1,=MAX(C1:C3)
+=A1,=B1*0,=C1

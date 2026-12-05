@@ -1,0 +1,1 @@
+route $DATA/small/medium5.csv 31 451 --avoid ferry,motorway

@@ -1,0 +1,1 @@
+{"graph": "small/medium5.csv", "metric": "time", "avoid": ["residential"], "queries": [[25, 751, 306]]}

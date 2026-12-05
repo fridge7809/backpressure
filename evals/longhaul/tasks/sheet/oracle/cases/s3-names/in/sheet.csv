@@ -1,0 +1,2 @@
+1,2,3
+=SUM(Sales),=MAX(sales)*2,=Total+1

@@ -1,0 +1,1 @@
+{"graph": "small/medium5.csv", "metric": "distance", "avoid": ["ferry", "motorway"], "queries": [[31, 451, null]]}

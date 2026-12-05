@@ -1,0 +1,8 @@
+order	O2
+customer	C2
+date	2026-02-01
+status	placed
+line	LAMP	1	4550	4550
+subtotal	4550
+tax	0
+total	4550

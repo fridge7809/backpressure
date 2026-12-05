@@ -1,0 +1,1 @@
+statement --db $WORK/db --customer C1 --month 2026-03

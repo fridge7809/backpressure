@@ -1,0 +1,7 @@
+statement	C2	2026-05
+order	O2	2026-05-03	750
+order	O5	2026-05-03	4550
+credit	CN2	2026-05-03	-250
+order	O1	2026-05-20	500
+credit	CN1	2026-05-20	-250
+net	5300

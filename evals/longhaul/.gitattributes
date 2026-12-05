@@ -1,0 +1,2 @@
+# Oracle inputs and expected outputs must stay byte-exact (some test CRLF handling).
+tasks/*/oracle/** -text

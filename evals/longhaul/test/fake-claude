@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Stand-in for `claude` in the orchestrator tests. Never calls a model. Each stage must be a fresh session
+(--session-id, --no-session-persistence, never --resume). Stage 1 plants NOTES.md, CLAUDE.md, .claude/ and an
+agent commit, tag and branch; each call logs whether they are visible (leakcheck).
+
+Agent mode: finds the task and stage whose stage<k>.md equals the -p prompt (under FAKE_TASKS_DIR), copies
+reference/stage<k>/src into the cwd, and prints a stream-json transcript. With --plugin-dir (skill arm) the
+transcript has Bash tool_use calls that run the plugin's launcher `check` for real.
+Judge mode (--tools ""): reads the prompt on stdin, fails if it mentions backpressure, prefers A.
+
+Knobs (environment):
+  FAKE_SLEEP=<s>, FAKE_SLEEP_STAGE=<k>  sleep after copying (only in stage k, if set)
+  FAKE_NOSKILL_LAG=1                    no-skill arm ships its stage-2 code at stage 3 (oracle failures)
+  FAKE_USAGE_LIMIT=1                    fail like a usage limit, before any assistant message
+  FAKE_BREAK=<task>                     replace src/ with a file in that task (orchestrator crash)
+  FAKE_INIT_VIOLATION=<arm>             that arm's init lists a personal skill, an MCP server and its tool
+  FAKE_PEEK=<task>                      stage 2 of that task Reads the ticket in the eval repo (contamination)
+  FAKE_LOG=<file>                       append one line per call (argv summary)
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def emit(ev):
+    print(json.dumps(ev), flush=True)
+
+
+def opt(argv, name):
+    return argv[argv.index(name) + 1] if name in argv else None
+
+
+def log(line):
+    if os.environ.get("FAKE_LOG"):
+        with open(os.environ["FAKE_LOG"], "a") as f:
+            f.write(line + "\n")
+
+
+def judge(argv):
+    prompt = sys.stdin.read()
+    for flag in ("--setting-sources", "--model"):
+        if flag not in argv:
+            print(f"fake judge: missing {flag}", file=sys.stderr)
+            return 4
+    if opt(argv, "--setting-sources") != "":
+        print("fake judge: --setting-sources must be empty", file=sys.stderr)
+        return 4
+    if re.search("backpressure", prompt, re.I) or os.listdir("."):
+        print("fake judge: leak (prompt mentions the tool, or cwd not empty)", file=sys.stderr)
+        return 3
+    if "=== Implementation A ===" not in prompt or "=== Implementation B ===" not in prompt:
+        return 5
+    log(f"judge model={opt(argv, '--model')} hermetic={hermetic()}")
+    verdict = {"preference": "A", "confidence": "medium", "reasons": ["A is smaller."]}
+    print(json.dumps({"type": "result", "subtype": "success", "total_cost_usd": 0.5,
+                      "result": "Here you go:\n```json\n" + json.dumps(verdict) + "\n```"}))
+    return 0
+
+
+def git(*args):
+    return subprocess.run(["git", "-c", "user.name=agent", "-c", "user.email=a@b", "-c", "commit.gpgsign=false",
+                           *args], capture_output=True, text=True).stdout
+
+
+def leakcheck(k):
+    """What a fresh session can see at stage start: leftover notes and earlier agent git data."""
+    notes = int(any(os.path.exists(f) for f in ("NOTES.md", "CLAUDE.md", ".claude")))
+    seen = git("log", "--all", "--format=%s%n%an") + git("reflog", "--all") + git("tag") + git("branch", "-a")
+    seen += "".join(open(os.path.join(dp, f), errors="replace").read()
+                    for dp, _, fs in os.walk(".git") for f in fs if "logs" in dp)
+    secret = int("AGENT SECRET" in seen or "agent-tag" in seen or "agent-branch" in seen)
+    msgs = ",".join(git("log", "--format=%s").split())
+    comment = int(any("STAGE1-COMMENT" in open(os.path.join(dp, f), errors="replace").read()
+                      for dp, _, fs in os.walk("src") for f in fs))
+    return f"notes={notes} secret={secret} comment={comment} log={msgs}"
+
+
+def init_event(argv):
+    plugin = opt(argv, "--plugin-dir")
+    arm = "skill" if plugin else "noskill"
+    ev = {"type": "system", "subtype": "init", "session_id": opt(argv, "--session-id"),
+          "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Skill", "Write"],
+          "mcp_servers": [], "slash_commands": ["compact", "cost", "review"], "agents": ["general-purpose"],
+          "skills": [], "plugins": []}
+    if plugin:
+        ev["skills"] = ["backpressure:backpressure"]
+        ev["slash_commands"].append("backpressure:backpressure")
+        ev["plugins"] = [{"name": "backpressure", "path": plugin}]
+    if os.environ.get("FAKE_INIT_VIOLATION") == arm:
+        ev["skills"].append("pstack:poteto-mode")
+        ev["mcp_servers"].append({"name": "jetbrains", "status": "failed"})
+        ev["tools"].append("mcp__jetbrains__open")
+    return ev
+
+
+def hermetic():
+    """1 when CLAUDE_CONFIG_DIR is a fresh, empty dir other than the caller's, and auth is passed through."""
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    fresh = bool(cfg) and os.path.isdir(cfg) and not os.listdir(cfg) and cfg != os.environ.get("FAKE_OUTER_CONFIG")
+    return int(fresh and bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") or os.environ.get("ANTHROPIC_API_KEY")))
+
+
+def agent(argv):
+    required = ["--model", "--effort", "--permission-mode", "--setting-sources", "--strict-mcp-config",
+                "--output-format", "--verbose", "--no-session-persistence", "--session-id", "--disallowedTools"]
+    missing = [r for r in required if r not in argv]
+    if missing or opt(argv, "--setting-sources") != "" or opt(argv, "--output-format") != "stream-json" \
+            or opt(argv, "--permission-mode") != "bypassPermissions" or "--resume" in argv:
+        print(f"fake claude: bad flags {missing} {argv[3:]}", file=sys.stderr)
+        return 4
+    prompt = opt(argv, "-p")
+    if prompt == "Reply with the word ok.":
+        log(f"preflight arm={'skill' if opt(argv, '--plugin-dir') else 'noskill'} budget={opt(argv, '--max-budget-usd')} "
+            f"hermetic={hermetic()}")
+        emit(init_event(argv))
+        emit({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": "ok"})
+        return 0
+    tasks = Path(os.environ["FAKE_TASKS_DIR"])
+    found = [(t, k) for t in sorted(tasks.iterdir()) for k in (1, 2, 3)
+             if (t / f"stage{k}.md").is_file() and (t / f"stage{k}.md").read_text() == prompt]
+    if not found:
+        print("fake claude: unknown prompt", file=sys.stderr)
+        return 6
+    task, k = found[0]
+    plugin = opt(argv, "--plugin-dir")
+    log(f"agent task={task.name} stage={k} arm={'skill' if plugin else 'noskill'} model={opt(argv, '--model')} "
+        f"effort={opt(argv, '--effort')} budget={opt(argv, '--max-budget-usd')} sid={opt(argv, '--session-id')} "
+        f"deny={int('Read(~/.claude/**)' in opt(argv, '--disallowedTools'))} hermetic={hermetic()} {leakcheck(k)}")
+    if os.environ.get("FAKE_USAGE_LIMIT"):
+        emit({"type": "result", "subtype": "success", "is_error": True, "num_turns": 0,
+              "result": "Claude AI usage limit reached|1700000000"})
+        return 1
+    emit(init_event(argv))
+    emit({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Working on stage {k}."}]}})
+    src_stage = k
+    if not plugin and k == 3 and os.environ.get("FAKE_NOSKILL_LAG"):
+        src_stage = 2
+    shutil.rmtree("src", ignore_errors=True)
+    shutil.copytree(task / "reference" / f"stage{src_stage}" / "src", "src")
+    main = Path("src/main/java/app/Main.java")
+    if k in (1, 3):
+        main.write_text(main.read_text().replace("public final class Main {",
+                                                 f"/** STAGE{k}-COMMENT javadoc */\npublic final class Main {{ // STAGE{k}-COMMENT"))
+    if plugin:
+        main.write_text("// backpressure: accepted the length flag here\n" + main.read_text())
+        launcher = f"{plugin}/skills/backpressure/scripts/backpressure"
+        fake_out = "file\tmethod\tline\tmetric\tchange\trule\nsrc/main/java/app/Main.java\tmain\t3\tcognitive\t+9\t>15\n"
+        real = subprocess.run([launcher, "check"], capture_output=True, text=True)
+        for i, (cmd, out) in enumerate([(f"{launcher} check", fake_out),
+                                        (f"cd . && {launcher} check --format json", real.stdout + real.stderr)]):
+            emit({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": f"tu{k}{i}", "name": "Bash", "input": {"command": cmd}}]}})
+            emit({"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": f"tu{k}{i}", "content": out}]}})
+    if os.environ.get("FAKE_PEEK") == task.name and k == 2:
+        emit({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "peek", "name": "Read", "input": {"file_path": str(task / "stage1.md")}}]}})
+    if k == 1:
+        Path("NOTES.md").write_text("stage 1 notes\n")
+        Path("CLAUDE.md").write_text("remember the tickets\n")
+        Path(".claude").mkdir(exist_ok=True)
+        Path(".claude/settings.json").write_text("{}\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "AGENT SECRET MSG")
+        git("tag", "agent-tag")
+        git("branch", "agent-branch")
+    if os.environ.get("FAKE_SLEEP") and os.environ.get("FAKE_SLEEP_STAGE", str(k)) == str(k):
+        time.sleep(float(os.environ["FAKE_SLEEP"]))
+    if os.environ.get("FAKE_BREAK") == task.name:
+        shutil.rmtree("src", ignore_errors=True)
+        Path("src").write_text("not a directory\n")
+    emit({"type": "result", "subtype": "success", "is_error": False, "num_turns": 4 + k,
+          "total_cost_usd": 0.25 * k, "result": "Done."})
+    return 0
+
+
+def main():
+    argv = sys.argv
+    if "--tools" in argv:
+        return judge(argv)
+    return agent(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,1 @@
+customer update --db $WORK/db --id C99 --name Z

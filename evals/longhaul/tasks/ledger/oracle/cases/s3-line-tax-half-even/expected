@@ -1,0 +1,9 @@
+order	O1
+customer	C1
+date	2026-04-01
+status	placed
+line	A	1	250	250
+line	B	1	250	250
+subtotal	500
+tax	96
+total	596

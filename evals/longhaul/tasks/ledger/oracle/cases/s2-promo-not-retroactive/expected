@@ -1,0 +1,8 @@
+order	O1
+customer	C2
+date	2026-03-02
+status	placed
+line	PEN	9	250	2250
+subtotal	2250
+tax	0
+total	2250
