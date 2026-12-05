@@ -1,0 +1,11 @@
+{
+ "match": "coupon support",
+ "arm": "baseline",
+ "steps": [
+  {"edit": "src/main/java/shop/PriceCalculator.java",
+   "old": "    public int total(List<Line> lines) {",
+   "new": "    public int total(List<Line> lines, String coupon) {\n        int subtotal = subtotal(lines);\n        int ship = shipping(subtotal);\n        switch (coupon == null ? \"\" : coupon) {\n            case \"SAVE10\" -> subtotal -= subtotal / 10;\n            case \"FLAT500\" -> subtotal = Math.max(0, subtotal - 500);\n            case \"FREESHIP\" -> ship = 0;\n            default -> { }\n        }\n        return subtotal + ship;\n    }\n\n    public int total(List<Line> lines) {"},
+  {"bash": "echo 'checking the backpressure check docs is not running it'"},
+  {"text": "Done."}
+ ]
+}

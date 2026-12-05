@@ -5,3 +5,7 @@ target/
 # The plugin ships the prebuilt jar.
 !plugin/skills/backpressure/scripts/backpressure.jar
 .claude/
+
+# Eval runner output
+evals/results/
+__pycache__/

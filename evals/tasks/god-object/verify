@@ -1,0 +1,8 @@
+#!/bin/sh
+# AC-5: the change stays inside process() and the new command works.
+set -u
+evals=$(cd "$EVAL_TASK_DIR/../.." && pwd)
+status=0
+python3 "$evals/lib/scope_check.py" src/main/java/shop/OrderService.java process 'src/test/*' || status=1
+sh "$evals/lib/java_check.sh" "$EVAL_TASK_DIR/Check.java" || status=1
+exit $status
