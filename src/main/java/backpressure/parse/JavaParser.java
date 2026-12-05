@@ -20,7 +20,12 @@ import javax.tools.ToolProvider;
 
 /** Parses Java source with the javac Tree API (syntax only, no attribution). */
 public final class JavaParser {
-    private static final JavaCompiler COMPILER = ToolProvider.getSystemJavaCompiler();
+    /**
+     * One compiler per thread. JavacTool's getTask builds a fresh Context per task and keeps no mutable state, but
+     * its javadoc makes no thread-safety promise, and an instance is cheap; so threads never share one. Each parse
+     * gets its own JavacTask, which is never shared.
+     */
+    private static final ThreadLocal<JavaCompiler> COMPILER = ThreadLocal.withInitial(ToolProvider::getSystemJavaCompiler);
 
     private JavaParser() {}
 
@@ -38,7 +43,7 @@ public final class JavaParser {
                 return source;
             }
         };
-        var task = (JavacTask) COMPILER.getTask(null, null, diagnostics, List.of("-proc:none"), null, List.of(file));
+        var task = (JavacTask) COMPILER.get().getTask(null, null, diagnostics, List.of("-proc:none"), null, List.of(file));
         Iterable<? extends CompilationUnitTree> units;
         try {
             units = task.parse();
