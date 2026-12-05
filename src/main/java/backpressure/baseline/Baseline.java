@@ -15,9 +15,11 @@ public final class Baseline {
 
     /**
      * @param inScope current methods to evaluate, in source order
+     * @param all also return metrics whose rule did not fire ({@code --all}), with {@code fired} false
      * @param base every method of the base version of the file; empty when the file is new or its base is unparseable
      */
-    public static List<Finding.Flag> flags(String path, List<MethodUnit> inScope, List<MethodUnit> base, Rules rules) {
+    public static List<Finding.Flag> flags(String path, List<MethodUnit> inScope, List<MethodUnit> base, Rules rules,
+            boolean all) {
         var pairs = MethodMatcher.match(inScope, base);
         var out = new ArrayList<Finding.Flag>();
         for (var m : inScope) {
@@ -29,8 +31,9 @@ public final class Baseline {
                 var prior = before == null || !before.values().containsKey(metric)
                         ? OptionalInt.empty() : OptionalInt.of(before.get(metric));
                 var rule = rules.ruleFor(path, metric);
-                if (rule.fires(prior, e.getValue())) {
-                    out.add(new Finding.Flag(path, m.name(), m.line(), metric.key, prior, e.getValue(), rule.describe(prior)));
+                boolean fired = rule.fires(prior, e.getValue());
+                if (fired || all) {
+                    out.add(new Finding.Flag(path, m.name(), m.line(), metric, prior, e.getValue(), rule.describe(prior), fired));
                 }
             }
         }

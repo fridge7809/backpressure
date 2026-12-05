@@ -26,7 +26,13 @@ public final class JavaParser {
 
     public static ParsedFile parse(String path, String source) throws UnparseableException {
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
-        var file = new SimpleJavaFileObject(URI.create("string:///" + path.replace('\\', '/')), JavaFileObject.Kind.SOURCE) {
+        URI uri;
+        try { // quotes, spaces etc. in file names: the multi-argument constructor percent-encodes them
+            uri = new URI("string", "", "/" + path.replace('\\', '/').replaceFirst("^/+", ""), null);
+        } catch (java.net.URISyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+        var file = new SimpleJavaFileObject(uri, JavaFileObject.Kind.SOURCE) {
             @Override
             public CharSequence getCharContent(boolean ignoreEncodingErrors) {
                 return source;

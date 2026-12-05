@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 /** Entry point and subcommand dispatch. Exit codes: 0 ok, 1 findings, 2 tool error. */
 public final class Main {
-    static final String USAGE = "usage: backpressure check [--base <ref>] [<file.java>...]";
+    static final String USAGE = "usage: backpressure check [--base <ref>] [--format tsv|json] [--all] [<file.java>...]";
 
     private Main() {}
 

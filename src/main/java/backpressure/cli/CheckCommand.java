@@ -14,7 +14,7 @@ import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
+import backpressure.report.JsonReport;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,22 +31,33 @@ final class CheckCommand {
 
     private static final Pattern GENERATED = Pattern.compile("@(?:[\\w$]+\\.)*Generated\\b");
 
-    record Options(Optional<String> base, List<String> paths) {
+    enum Format { TSV, JSON }
+
+    /** @param all print every metric of every method in scope, flagged or not (FR-3, for humans) */
+    record Options(Optional<String> base, List<String> paths, Format format, boolean all) {
         static Options parse(String[] args) throws UsageException {
             var paths = new ArrayList<String>();
             Optional<String> base = Optional.empty();
+            var format = Format.TSV;
+            boolean all = false;
             for (int i = 0; i < args.length; i++) {
                 var a = args[i];
                 if (a.equals("--base")) {
                     if (i + 1 == args.length) throw new UsageException("--base needs a ref\n" + Main.USAGE);
                     base = Optional.of(args[++i]);
+                } else if (a.equals("--format")) {
+                    var f = i + 1 == args.length ? "" : args[++i];
+                    if (!f.equals("tsv") && !f.equals("json")) throw new UsageException("--format needs tsv or json\n" + Main.USAGE);
+                    format = Format.valueOf(f.toUpperCase(java.util.Locale.ROOT));
+                } else if (a.equals("--all")) {
+                    all = true;
                 } else if (a.startsWith("-")) {
                     throw new UsageException("unknown option: " + a + "\n" + Main.USAGE);
                 } else {
                     paths.add(a);
                 }
             }
-            return new Options(base, List.copyOf(paths));
+            return new Options(base, List.copyOf(paths), format, all);
         }
     }
 
@@ -91,11 +102,15 @@ final class CheckCommand {
                     findings.add(new Finding.Note(t.display(), BASE_UNPARSEABLE));
                 }
             }
-            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(p), m)));
+            findings.addAll(Baseline.flags(t.display(), inScope, base, (p, m) -> rules.ruleFor(t.repoPath().orElse(p), m),
+                    options.all()));
         }
-        findings.sort(Comparator.comparing(Finding::file)); // stable: keeps source order within a file
-        TsvReport.write(findings, out);
-        return findings.stream().anyMatch(f -> !(f instanceof Finding.Note)) ? 1 : 0;
+        findings.sort(Finding.ORDER);
+        switch (options.format()) {
+            case TSV -> TsvReport.write(findings, out);
+            case JSON -> JsonReport.write(findings, out);
+        }
+        return findings.stream().anyMatch(f -> f instanceof Finding.Skipped || f instanceof Finding.Flag x && x.fired()) ? 1 : 0;
     }
 
     private static Plan plan(Options options, Path cwd) throws UsageException {
