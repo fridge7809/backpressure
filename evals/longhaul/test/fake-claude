@@ -122,7 +122,7 @@ def agent(argv):
         return 0
     tasks = Path(os.environ["FAKE_TASKS_DIR"])
     found = [(t, k) for t in sorted(tasks.iterdir()) for k in (1, 2, 3)
-             if (t / f"stage{k}.md").is_file() and (t / f"stage{k}.md").read_text() == prompt]
+             if (t / f"stage{k}.md").is_file() and (t / f"stage{k}.md").read_text() in prompt]
     if not found:
         print("fake claude: unknown prompt", file=sys.stderr)
         return 6

@@ -9,3 +9,4 @@ target/
 # Eval runner output
 evals/results/
 __pycache__/
+evals/corpora/

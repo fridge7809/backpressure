@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 import procs
+from measure import measure_stage
 from isolation import extra_flags, hermetic_env, inventory, violations
 from strip_comments import strip_sh, strip_tree
 from common import (LONGHAUL, ROOT, results_root, work_root, git, infra_failure, read_json, scan_transcript, cm3, transcript_metrics,
@@ -164,7 +165,7 @@ class Cell:
 
     def claude_cmd(self, k, sid, prompt=None, budget=None):
         w = self.wave
-        prompt = prompt or (self.task_dir / f"stage{k}.md").read_text()
+        prompt = prompt or (LONGHAUL / "preamble.md").read_text() + (self.task_dir / f"stage{k}.md").read_text()
         cmd = [claude_bin(), "-p", prompt, "--model", self.model, "--effort", self.effort,
                "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions",
                "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
@@ -239,14 +240,17 @@ class Cell:
             inv = inventory(t)
         viol = violations(inv, self.arm)
         removed = self.strip_leaks()
+        stub_entry = (self.repo / "src/main/java/app/Main.java").is_file() and \
+            (self.repo / "src/main/java/app/Main.java").read_bytes() == (self.wave.skeleton / "src/main/java/app/Main.java").read_bytes()
         commit = self.snapshot_diff(k)
         build_ok, jar = self.build(k)
         oracle = self.oracle(k, jar)
         stripped, strip_failed = self.strip_comments(k, build_ok) if k < STAGES[-1] else ([], False)
         self.save_workspace(k)
+        measure_stage(sd, self.wave.measure_launcher)
         m.update(stage=k, session_id=sid, exit=code, timeout=code == "timeout", seconds=seconds, snapshot=commit,
                  build_ok=build_ok, oracle_passed=oracle.get("passed"), oracle_failed=oracle.get("failed"),
-                 removed_paths=removed, comments_stripped=stripped, strip_failed=strip_failed,
+                 removed_paths=removed, stub_entrypoint=stub_entry, comments_stripped=stripped, strip_failed=strip_failed,
                  inventory=inv, isolation_violation=bool(viol), isolation_evidence=viol,
                  contaminated=bool(evidence), contamination=evidence)
         write_json(sd / "metrics.json", m)  # the stage-finished marker
@@ -405,7 +409,8 @@ class Cell:
                 log(f"{self.name}: stage {k} ...")
                 m = self.run_stage(k)
                 log(f"{self.name}: stage {k} done: exit {m['exit']}, build {'ok' if m['build_ok'] else 'FAILED'}, "
-                    f"oracle {m['oracle_passed']} passed / {m['oracle_failed']} failed, {m['seconds']}s")
+                    f"oracle {m['oracle_passed']} passed / {m['oracle_failed']} failed, {m['seconds']}s"
+                    + (" [WARNING: app.Main is still the skeleton stub]" if m["stub_entrypoint"] else ""))
             code = self.finalize()
             self.summarize("done", check_all_exit=code)
             return "done"

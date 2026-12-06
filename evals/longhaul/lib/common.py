@@ -128,6 +128,7 @@ def version_info(plugin_dir, config=None):
             "backpressure.jar": sha256(skill / "scripts" / "backpressure.jar"),
             "launcher": sha256(plugin_dir / LAUNCHER_REL),
             "config": cfg_hash,
+            "preamble.md": sha256(LONGHAUL / "preamble.md"),
         },
         "config_file": str(Path(config).resolve()) if config else None,
     }
@@ -304,6 +305,8 @@ def infra_failure(metrics, exit_code, stderr_text):
         return False
     if metrics.get("result_subtype") and metrics["result_subtype"].startswith("error_max"):
         return False
+    if isinstance(exit_code, int) and (exit_code < 0 or exit_code in (137, 143)) and not metrics.get("result_subtype"):
+        return True  # killed from outside (SIGTERM/SIGKILL, e.g. another agent's pkill), not finished on its own
     blob = " ".join(str(x) for x in (metrics.get("result_text"), stderr_text[-4000:]) if x)
     if metrics.get("is_error") or exit_code != 0:
         if INFRA_PATTERNS.search(blob):

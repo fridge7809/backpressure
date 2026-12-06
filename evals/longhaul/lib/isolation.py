@@ -13,6 +13,8 @@ AUTH_VARS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
 AUTH_HELP = ("no auth for the hermetic config dir: run `claude setup-token` once and export "
              "CLAUDE_CODE_OAUTH_TOKEN=<token> (or set ANTHROPIC_API_KEY)")
 ALLOWED_PLUGIN = "backpressure"
+BUILTIN_SKILLS = {"code-review"}  # shipped in the claude binary; a personal skill of the same name is not a leak
+BUILTIN_PLUGIN_PREFIX = "cc-plugin-"  # plugins bundled with the claude binary; present with an empty config dir
 
 
 def auth_ok():
@@ -87,6 +89,7 @@ def personal_names():
             pass
     names.discard(None)
     names.discard(ALLOWED_PLUGIN)
+    names -= BUILTIN_SKILLS
     return names
 
 
@@ -99,7 +102,7 @@ def violations(inv, arm, personal=None):
     ev = []
     if inv["mcp_servers"]:
         ev.append(f"mcp_servers: {inv['mcp_servers']}")
-    bad_plugins = [p for p in inv["plugins"] if not (arm == "skill" and ALLOWED_PLUGIN in p)]
+    bad_plugins = [p for p in inv["plugins"] if not (p.startswith(BUILTIN_PLUGIN_PREFIX) or (arm == "skill" and ALLOWED_PLUGIN in p))]
     if bad_plugins:
         ev.append(f"plugins: {bad_plugins}")
     for key in ("skills", "slash_commands", "agents"):

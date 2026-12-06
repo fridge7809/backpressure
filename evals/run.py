@@ -272,6 +272,11 @@ def run_one(task, arm, n, out, args):
             with open(out / "verify.txt", "w") as v:
                 verify = subprocess.run([str(task / "verify")], cwd=repo, env=env, stdout=v,
                                         stderr=subprocess.STDOUT, timeout=600).returncode == 0
+        if args.measure:
+            # Every metric of every changed method in the final code, under one fixed config for all arms.
+            with open(out / "final-metrics.json", "w") as fm:
+                subprocess.run([str(launcher), "check", "--all", "--format", "json", "--base", base,
+                                "--config", str(args.measure)], cwd=repo, stdout=fm, stderr=subprocess.DEVNULL)
         with open(out / "transcript.jsonl") as t:
             m = transcript_metrics(t)
         m.update(task=task.name, arm=arm, run=n, exit=exit_code, seconds=seconds, verify=verify)
@@ -369,7 +374,12 @@ def main(argv=None):
     p.add_argument("--timeout", type=int, default=1800, help="seconds per run")
     p.add_argument("--seed", type=int, help="seed for the A/B assignment (default: random)")
     p.add_argument("--keep", action="store_true", help="keep the temp workspaces")
+    p.add_argument("--arms", help="comma-separated subset of plugin,baseline,hook (default: plugin,baseline)")
+    p.add_argument("--measure", type=Path,
+                   help="config for final-metrics.json (check --all on the final code); omit to skip")
     args = p.parse_args(argv)
+    if args.measure:
+        args.measure = args.measure.resolve()
     args.pinned = args.pinned.resolve()
     args.plugin = args.plugin.resolve()
     if os.sep in args.claude:
@@ -380,6 +390,11 @@ def main(argv=None):
     only = [t for t in (args.tasks or "").split(",") if t]
     tasks = load_tasks(args.tasks_dir, only)
     arms = ARMS + ((HOOK_ARM,) if args.hook_arm else ())
+    if args.arms:
+        arms = tuple(a for a in args.arms.split(",") if a)
+        unknown = set(arms) - set(ARMS + (HOOK_ARM,))
+        if unknown:
+            raise SystemExit(f"unknown arm(s): {', '.join(sorted(unknown))}")
     results = args.out / time.strftime("%Y%m%d-%H%M%S")
     while results.exists():
         results = results.with_name(results.name + "x")
@@ -391,7 +406,9 @@ def main(argv=None):
             for arm in arms:
                 print(f"{task.name} {arm} {n}", file=sys.stderr)
                 rows.append(run_one(task, arm, n, results / "runs" / task.name / arm / str(n), args))
-    export_pairs(results, tasks, args.runs, random.Random(args.seed) if args.seed is not None else random.SystemRandom())
+    if set(ARMS) <= set(arms):
+        export_pairs(results, tasks, args.runs,
+                     random.Random(args.seed) if args.seed is not None else random.SystemRandom())
     print(write_reports(results, rows, arms), end="")
     print(f"results: {results}")
     return 0
